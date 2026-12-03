@@ -4,13 +4,12 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
-    passWithNoTests: true,
     coverage: {
       provider: 'v8',
-      reporter: ['lcov'],
+      reporter: ['text', 'lcov'],
       reportsDirectory: './coverage',
-      include: ['src/**/*.{ts,tsx}'],
-      exclude: ['**/*.test.*', '**/*.spec.*', 'src/**/*.d.ts'],
+      include: ['src/**/*.{ts,tsx,js,jsx}'],
+      exclude: ['**/*.test.*', '**/*.spec.*', '**/types/**'],
     },
   },
 })
