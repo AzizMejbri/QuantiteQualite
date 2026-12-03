@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+coverage-artifacts/
+test-results.json
+.scannerwork/
+sonar-analysis/
+*.local
