@@ -6,3 +6,6 @@ test-results.json
 .scannerwork/
 sonar-analysis/
 *.local
+.env
+.env.*
+!.env.example
