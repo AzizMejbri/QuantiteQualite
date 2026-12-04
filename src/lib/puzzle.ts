@@ -129,10 +129,14 @@ function occupantOf(
   slotId: string,
   ignoredShardId: string,
 ): string | undefined {
-  return Object.keys(state.placements).find(
-    (shardId) =>
-      shardId !== ignoredShardId && state.placements[shardId] === slotId,
-  )
+  // Runs on every shard placement: read the placement record directly instead
+  // of allocating its key array and a closure for each move.
+  for (const shardId in state.placements) {
+    if (shardId !== ignoredShardId && state.placements[shardId] === slotId) {
+      return shardId
+    }
+  }
+  return undefined
 }
 
 function swapShard(

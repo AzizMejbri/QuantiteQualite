@@ -81,3 +81,9 @@ describe('portal puzzle rules', () => {
     expect(rotateGrid(['12', '34'], 90)).toEqual(['31', '42'])
   })
 })
+
+describe('puzzle contract', () => {
+  it('keeps the era puzzle configurations immutable', () => {
+    expect(Object.isFrozen(PUZZLE_CONFIGS)).toBe(true)
+  })
+})
