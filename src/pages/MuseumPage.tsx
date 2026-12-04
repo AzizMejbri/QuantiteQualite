@@ -6,6 +6,7 @@ import { PixelLink } from '../components/pixel/PixelLink'
 import { PixelModal } from '../components/pixel/PixelModal'
 import { PixelPanel } from '../components/pixel/PixelPanel'
 import { PixelPortal } from '../components/pixel/PixelPortal'
+import { PortalPuzzle } from '../components/puzzle/PortalPuzzle'
 import { usePlayerOutlet } from '../hooks/usePlayerOutlet'
 import { ERAS, ERA_META, type Era } from '../lib/era'
 import { toUserMessage } from '../lib/errors'
@@ -108,6 +109,7 @@ function PortalDialog({
   error,
   onClose,
   onOpen,
+  onPuzzleSolved,
 }: {
   progress: GameProgress
   open: boolean
@@ -115,6 +117,7 @@ function PortalDialog({
   error: string | null
   onClose: () => void
   onOpen: (target: Era) => void
+  onPuzzleSolved: () => Promise<void>
 }) {
   const target = nextDestination(progress)
   const canOpen =
@@ -136,9 +139,18 @@ function PortalDialog({
           {busy ? 'Ouverture…' : 'Ouvrir le portail'}
         </PixelButton>
       ) : (
-        <PixelButton onClick={onClose} variant="ghost">
-          Fermer le panneau
-        </PixelButton>
+        <>
+          {!progress.puzzle_solved ? (
+            <PortalPuzzle
+              key={target ?? 'none'}
+              era={target ?? '2006-2016'}
+              onSolved={onPuzzleSolved}
+            />
+          ) : null}
+          <PixelButton onClick={onClose} variant="ghost">
+            Fermer le panneau
+          </PixelButton>
+        </>
       )}
     </PixelModal>
   )
@@ -177,6 +189,22 @@ export function MuseumPage() {
       setPortalError(toUserMessage(openError))
     } finally {
       setPortalBusy(false)
+    }
+  }
+
+  async function solvePuzzle() {
+    setPortalError(null)
+
+    try {
+      await saveProgress({
+        current_era: 'museum',
+        puzzle_solved: true,
+        unlocked_eras: [...progress.unlocked_eras],
+        completed: progress.completed,
+      })
+    } catch (solveError) {
+      setPortalError(toUserMessage(solveError))
+      throw solveError
     }
   }
 
@@ -221,6 +249,7 @@ export function MuseumPage() {
         error={portalError}
         onClose={() => setPortalOpen(false)}
         onOpen={(target) => void openPortal(target)}
+        onPuzzleSolved={() => solvePuzzle()}
       />
     </section>
   )
