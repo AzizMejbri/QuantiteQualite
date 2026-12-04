@@ -81,28 +81,64 @@
 }
 
 .illustration {
-  display: grid;
-  grid-template-columns: repeat(3, 16px);
-  grid-template-rows: repeat(3, 16px);
-  gap: var(--px);
-  width: max-content;
+  width: min(100%, 160px);
+  aspect-ratio: 1;
   padding: calc(var(--px) * 3);
   border: var(--px) solid var(--bg-mid);
   background: var(--bg-dark);
 }
 
-.illustration span {
-  background: var(--bg-mid);
+.illustration svg {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
 
-.illustration span:nth-child(2),
-.illustration span:nth-child(4),
-.illustration span:nth-child(9) {
-  background: var(--era-accent, var(--primary-neon));
+.illustration[data-resolution='8'] {
+  filter: blur(5px);
 }
 
-.illustration span:nth-child(6) {
-  background: var(--text-muted);
+.illustration[data-resolution='16'] {
+  filter: blur(3px);
+}
+
+.illustration[data-resolution='32'] {
+  filter: blur(1px);
+}
+
+.illustration[data-resolution='64'] {
+  filter: none;
+  animation: pixel-reveal 260ms steps(4);
+}
+
+.eventLabels {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(var(--px) * 2);
+}
+
+.eventMarker,
+.simulated {
+  display: inline-block;
+  padding: calc(var(--px) * 1) calc(var(--px) * 2);
+  border: var(--px) solid currentColor;
+  font-family: var(--font-display);
+  font-size: 7px;
+  line-height: 1.8;
+  text-transform: uppercase;
+}
+
+.good {
+  color: var(--good);
+}
+
+.bad {
+  color: var(--warn);
+}
+
+.simulated {
+  color: var(--warn);
 }
 
 .eventTitle {
@@ -121,6 +157,17 @@
   display: flex;
   align-items: flex-start;
   gap: calc(var(--px) * 4);
+}
+
+.dialogContent {
+  display: grid;
+  gap: calc(var(--px) * 3);
+  flex: 1;
+  min-width: 0;
+}
+
+.narrationText {
+  min-height: 2.6em;
 }
 
 .mascot {
@@ -163,6 +210,36 @@
   line-height: 1.3;
 }
 
+.emptyPanel {
+  display: grid;
+  justify-items: start;
+  gap: calc(var(--px) * 3);
+}
+
+.emptyPanel h2 {
+  font-family: var(--font-display);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.emptyPanel p {
+  color: var(--text-muted);
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+@keyframes pixel-reveal {
+  from {
+    filter: blur(5px);
+    transform: scale(0.94);
+  }
+
+  to {
+    filter: none;
+    transform: scale(1);
+  }
+}
+
 @media (max-width: 560px) {
   .hud {
     align-items: flex-start;
@@ -170,5 +247,11 @@
 
   .narrator {
     flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .illustration[data-resolution='64'] {
+    animation: none;
   }
 }

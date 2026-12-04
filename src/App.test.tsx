@@ -5,7 +5,7 @@ import {
   type SupabaseClient,
 } from '@supabase/supabase-js'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import { useGameStore } from './store/useGameStore'
@@ -384,6 +384,37 @@ function renderApp(options: FakeClientOptions = {}, path = '/') {
   return { ...view, fake }
 }
 
+function stubEraEvents(era: string) {
+  const firstYear = Number(era.slice(0, 4))
+  const events = Array.from({ length: 4 }, (_unused, index) => {
+    const year = firstYear + index
+    const isProjected = year >= 2027
+    const prefix = isProjected ? `Scénario simulé pour ${year}. ` : ''
+
+    return {
+      id: `evt-${era}-test-${index}`,
+      title: `Souvenir de test ${index + 1}`,
+      description: 'Un événement pour vérifier le chargement.',
+      era,
+      isGood: true,
+      year,
+      narration: [
+        `${prefix}Une archive de test.`,
+        `${prefix}Une deuxième ligne de test.`,
+      ],
+      spriteKey: `test-event-${index}`,
+      isProjected,
+    }
+  })
+
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      new Response(JSON.stringify({ era, events }), { status: 200 }),
+    ),
+  )
+}
+
 function submitLogin(email: string, password: string) {
   fireEvent.change(screen.getByLabelText('Email'), {
     target: { value: email },
@@ -415,6 +446,10 @@ function submitSignUp(displayName: string, email: string) {
 describe('App', () => {
   beforeEach(() => {
     useGameStore.getState().reset()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it('shows the public title screen at the root', async () => {
@@ -567,6 +602,7 @@ describe('App', () => {
   })
 
   it('continues into the saved era', async () => {
+    stubEraEvents('2016-2026')
     renderApp(
       {
         authenticated: true,
@@ -756,6 +792,61 @@ describe('App', () => {
   })
 
   it('renders the era shell and returns to the museum', async () => {
+    const events = [
+      {
+        id: 'evt-2007-iphone',
+        title: 'Le smartphone entre dans nos poches',
+        description: 'Un événement historique.',
+        era: '2006-2016',
+        isGood: true,
+        year: 2007,
+        narration: ['Une première ligne.', 'Une deuxième ligne.'],
+        spriteKey: 'iphone-2007',
+        isProjected: false,
+      },
+      {
+        id: 'evt-2010-clean-energy',
+        title: 'Un projet énergétique',
+        description: 'Un exemple non projeté du test.',
+        era: '2006-2016',
+        isGood: true,
+        year: 2010,
+        narration: ['Une deuxième archive.', 'Elle décrit un autre événement.'],
+        spriteKey: 'energy-project',
+        isProjected: false,
+      },
+      {
+        id: 'evt-2012-curiosity',
+        title: 'Curiosity explore Mars',
+        description: 'Un rover explore la planète rouge.',
+        era: '2006-2016',
+        isGood: true,
+        year: 2012,
+        narration: ['Un rover atteint Mars.', 'La mission commence.'],
+        spriteKey: 'curiosity-mars',
+        isProjected: false,
+      },
+      {
+        id: 'evt-2015-paris',
+        title: 'L’Accord de Paris',
+        description: 'Un accord climatique est adopté.',
+        era: '2006-2016',
+        isGood: true,
+        year: 2015,
+        narration: ['Un accord est adopté.', 'Les pays prennent des engagements.'],
+        spriteKey: 'paris-agreement',
+        isProjected: false,
+      },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ era: '2006-2016', events }), {
+          status: 200,
+        }),
+      ),
+    )
+
     renderApp(
       {
         authenticated: true,
@@ -770,15 +861,198 @@ describe('App', () => {
     )
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: '2006-2016' }),
+      await screen.findByText(
+        'Une première ligne.',
+        {},
+        { timeout: 3000 },
+      ),
     ).toBeTruthy()
-    expect(screen.getByText(/narrateur et les cartes/)).toBeTruthy()
+    expect(screen.getByText('◆ Événement positif')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Continuer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Afficher le texte' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les options' }))
 
+    fireEvent.click(screen.getByRole('button', { name: 'Demander à Byte' }))
+    fireEvent.change(screen.getByLabelText('Votre question'), {
+      target: { value: 'Pourquoi est-ce arrivé ?' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }))
+    expect(await screen.findByText(/Dans cette archive, on retient/)).toBeTruthy()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Terminer les questions' }),
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Événement suivant' }),
+    )
+
+    for (const [index, event] of events.slice(1).entries()) {
+      expect(
+        await screen.findByText(
+          event.narration[0],
+          {},
+          { timeout: 3000 },
+        ),
+      ).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Continuer' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Afficher le texte' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Voir les options' }))
+      if (index < events.length - 2) {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Événement suivant' }),
+        )
+      }
+    }
     fireEvent.click(screen.getByRole('link', { name: 'Retour au musée' }))
 
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
     ).toBeTruthy()
+  }, 15_000)
+
+  it('labels simulated events in a future era', async () => {
+    const projectedEvents = Array.from({ length: 4 }, (_unused, index) => {
+      const year = 2028 + index
+      return {
+        id: `evt-${year}-projection`,
+        title:
+          index === 0
+            ? 'Un standard de provenance des médias'
+            : `Scénario projeté ${year}`,
+        description: 'Scénario simulé : un standard est testé.',
+        era: '2026-2036',
+        isGood: true,
+        year,
+        narration: [
+          `Scénario simulé pour ${year}.`,
+          `Scénario simulé : cette projection ${year} est incertaine.`,
+        ],
+        spriteKey: `media-provenance-${year}`,
+        isProjected: true,
+      }
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            era: '2026-2036',
+            events: projectedEvents,
+          }),
+          { status: 200 },
+        ),
+      ),
+    )
+
+    renderApp(
+      {
+        authenticated: true,
+        progress: {
+          ...baseProgress,
+          current_era: '2026-2036',
+          puzzle_solved: true,
+          unlocked_eras: ['2006-2016', '2016-2026', '2026-2036'],
+        },
+      },
+      '/era/2026-2036',
+    )
+
+    expect(
+      await screen.findByText('Un standard de provenance des médias'),
+    ).toBeTruthy()
+    expect(screen.getByText('SIMULÉ · PROJECTION')).toBeTruthy()
+  })
+
+  it('shows loading and empty states instead of hiding missing events', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)))
+    const loadingView = renderApp(
+      {
+        authenticated: true,
+        progress: {
+          ...baseProgress,
+          current_era: '2006-2016',
+          puzzle_solved: true,
+          unlocked_eras: ['2006-2016'],
+        },
+      },
+      '/era/2006-2016',
+    )
+
+    expect(await screen.findByText(/Chargement des archives/)).toBeTruthy()
+    loadingView.unmount()
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({ era: '2006-2016', events: [] }),
+          { status: 200 },
+        ),
+      ),
+    )
+    renderApp(
+      {
+        authenticated: true,
+        progress: {
+          ...baseProgress,
+          current_era: '2006-2016',
+          puzzle_solved: true,
+          unlocked_eras: ['2006-2016'],
+        },
+      },
+      '/era/2006-2016',
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'Aucun événement disponible' }),
+    ).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeTruthy()
+  })
+
+  it('retries event loading after a server error', async () => {
+    const retryEvents = {
+      era: '2006-2016',
+      events: Array.from({ length: 4 }, (_unused, index) => ({
+        id: `retry-event-${index}`,
+        title: `Souvenir réessayé ${index + 1}`,
+        description: 'Archive chargée après une nouvelle tentative.',
+        era: '2006-2016',
+        isGood: true,
+        year: 2007 + index,
+        narration: ['Scène rechargée.', 'La tentative a réussi.'],
+        spriteKey: `retry-event-${index}`,
+        isProjected: false,
+      })),
+    }
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+      .mockResolvedValue(
+        new Response(JSON.stringify(retryEvents), { status: 200 }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderApp(
+      {
+        authenticated: true,
+        progress: {
+          ...baseProgress,
+          current_era: '2006-2016',
+          puzzle_solved: true,
+          unlocked_eras: ['2006-2016'],
+        },
+      },
+      '/era/2006-2016',
+    )
+
+    expect(
+      await screen.findByText(
+        'Les archives ne peuvent pas être chargées pour le moment.',
+      ),
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+
+    expect(await screen.findByText('Souvenir réessayé 1')).toBeTruthy()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it('renders the ending and replays the game', async () => {
@@ -885,6 +1159,7 @@ describe('App', () => {
   })
 
   it('opens an era through a restored portal', async () => {
+    stubEraEvents('2006-2016')
     renderApp(
       {
         authenticated: true,
@@ -932,6 +1207,7 @@ describe('App', () => {
   })
 
   it('opens the target era from a solved portal in the museum', async () => {
+    stubEraEvents('2006-2016')
     const { fake } = renderApp(
       {
         authenticated: true,

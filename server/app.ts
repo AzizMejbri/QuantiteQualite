@@ -4,6 +4,8 @@ import express, {
   type RequestHandler,
 } from 'express'
 import type { ServerEnv } from './env.js'
+import { createEraEventsRouter } from './api/era-events.js'
+import type { SupabaseClientFactory } from './mcp/supabase.js'
 
 const REQUEST_BODY_LIMIT = '16kb'
 
@@ -13,13 +15,18 @@ interface ApiError {
   message: string
 }
 
-export function createApp(config: ServerEnv) {
+interface CreateAppOptions {
+  clientFactory?: SupabaseClientFactory
+}
+
+export function createApp(config: ServerEnv, options: CreateAppOptions = {}) {
   const app = express()
 
   app.disable('x-powered-by')
   app.use(createCorsMiddleware(config.clientOrigin))
   app.use(express.json({ limit: REQUEST_BODY_LIMIT }))
   app.get('/health', healthHandler)
+  app.use('/api/eras', createEraEventsRouter(options))
   app.use(notFoundHandler)
   app.use(apiErrorHandler)
   return app
