@@ -15,6 +15,7 @@ export interface GameState {
   puzzleSolved: boolean
   unlockedEras: Era[]
   playerName: string
+  completed: boolean
 }
 
 export interface Profile {
@@ -31,4 +32,11 @@ export interface GameProgress {
   unlocked_eras: Era[]
   completed: boolean
   updated_at: string
+}
+
+export interface PlayerDataOutlet {
+  profile: Profile
+  progress: GameProgress
+  updateDisplayName: (displayName: string) => Promise<void>
+  reload: () => void
 }

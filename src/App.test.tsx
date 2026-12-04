@@ -1,67 +1,838 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
+import {
+  AuthError,
+  type Session,
+  type SupabaseClient,
+} from '@supabase/supabase-js'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { App } from './App'
-import { ERAS } from './lib/era'
+import { AuthProvider } from './auth/AuthProvider'
+import { useGameStore } from './store/useGameStore'
+import type { GameProgress, Profile } from './types'
 
-function renderAt(path: string) {
-  return render(
+const USER_ID = '11111111-1111-4111-8111-111111111111'
+const TIMESTAMP = '2026-12-04T00:00:00Z'
+
+const baseProfile: Profile = {
+  id: USER_ID,
+  display_name: 'Aria',
+  created_at: TIMESTAMP,
+  updated_at: TIMESTAMP,
+}
+
+const baseProgress: GameProgress = {
+  user_id: USER_ID,
+  current_era: 'intro',
+  puzzle_solved: false,
+  unlocked_eras: [],
+  completed: false,
+  updated_at: TIMESTAMP,
+}
+
+function makeSession(): Session {
+  return {
+    access_token: 'fake-access-token',
+    refresh_token: 'fake-refresh-token',
+    expires_in: 3600,
+    expires_at: 1_800_000_000,
+    token_type: 'bearer',
+    user: {
+      id: USER_ID,
+      email: 'aria@example.com',
+      app_metadata: {},
+      user_metadata: {},
+      aud: 'authenticated',
+      created_at: TIMESTAMP,
+    },
+  } as unknown as Session
+}
+
+interface FakeClientOptions {
+  authenticated?: boolean
+  requireEmailConfirmation?: boolean
+  getSessionError?: boolean
+  getSessionRejects?: boolean
+  sessionPending?: boolean
+  signInError?: AuthError
+  signUpError?: AuthError
+  signOutError?: AuthError
+  resendError?: AuthError
+  profileUpdateError?: boolean
+  profile?: Profile | null
+  progress?: GameProgress | null
+}
+
+interface QueryResult {
+  data: unknown
+  error: { message: string } | null
+}
+
+interface FakeQuery {
+  select: () => FakeQuery
+  eq: () => FakeQuery
+  update: (values: Record<string, unknown>) => FakeQuery
+  insert: (values: Record<string, unknown>) => FakeQuery
+  upsert: (
+    values: Record<string, unknown>,
+    options: Record<string, unknown>,
+  ) => FakeQuery
+  maybeSingle: () => Promise<QueryResult>
+  single: () => Promise<QueryResult>
+}
+
+interface SignUpPayload {
+  email: string
+  password: string
+  options?: {
+    data?: Record<string, unknown>
+    emailRedirectTo?: string
+  }
+}
+
+interface ResendPayload {
+  type: 'signup'
+  email: string
+  options?: { emailRedirectTo?: string }
+}
+
+function createFakeClient(options: FakeClientOptions = {}) {
+  let profiles: Profile[] =
+    options.profile === null
+      ? []
+      : [{ ...(options.profile ?? baseProfile) }]
+  let progressRows: GameProgress[] =
+    options.progress === null
+      ? []
+      : [
+          {
+            ...(options.progress ?? baseProgress),
+            unlocked_eras: [...(options.progress ?? baseProgress).unlocked_eras],
+          },
+        ]
+
+  let currentSession = options.authenticated ? makeSession() : null
+  const listeners = new Set<
+    (event: string, session: Session | null) => void
+  >()
+  let signUpPayload: { email: string; displayName: unknown } | null = null
+  const resendPayloads: ResendPayload[] = []
+
+  function emit(nextSession: Session | null) {
+    currentSession = nextSession
+
+    for (const listener of listeners) {
+      listener(nextSession ? 'SIGNED_IN' : 'SIGNED_OUT', nextSession)
+    }
+  }
+
+  async function getSession() {
+    if (options.getSessionRejects) {
+      throw new Error('network down')
+    }
+
+    if (options.getSessionError) {
+      return {
+        data: { session: null },
+        error: new AuthError('boom', 500, 'unexpected_failure'),
+      }
+    }
+
+    return { data: { session: currentSession }, error: null }
+  }
+
+  function onAuthStateChange(
+    callback: (event: string, session: Session | null) => void,
+  ) {
+    listeners.add(callback)
+
+    return {
+      data: {
+        subscription: {
+          unsubscribe: () => {
+            listeners.delete(callback)
+          },
+        },
+      },
+    }
+  }
+
+  async function signInWithPassword(payload: {
+    email: string
+    password: string
+  }) {
+    void payload
+
+    if (options.signInError) {
+      return { data: { user: null, session: null }, error: options.signInError }
+    }
+
+    const nextSession = makeSession()
+    emit(nextSession)
+
+    return { data: { user: nextSession.user, session: nextSession }, error: null }
+  }
+
+  async function signUp(payload: SignUpPayload) {
+    if (options.signUpError) {
+      return { data: { user: null, session: null }, error: options.signUpError }
+    }
+
+    const displayName = payload.options?.data?.display_name
+    signUpPayload = { email: payload.email, displayName }
+    profiles = [
+      {
+        ...baseProfile,
+        display_name:
+          typeof displayName === 'string'
+            ? displayName
+            : baseProfile.display_name,
+      },
+    ]
+    progressRows = [{ ...baseProgress, unlocked_eras: [] }]
+
+    if (options.requireEmailConfirmation !== false) {
+      return {
+        data: { user: { id: USER_ID, email: payload.email }, session: null },
+        error: null,
+      }
+    }
+
+    const nextSession = makeSession()
+    emit(nextSession)
+
+    return { data: { user: nextSession.user, session: nextSession }, error: null }
+  }
+
+  async function resend(payload: ResendPayload) {
+    resendPayloads.push(payload)
+
+    if (options.resendError) {
+      return { data: {}, error: options.resendError }
+    }
+
+    return { data: {}, error: null }
+  }
+
+  async function signOut() {
+    if (options.signOutError) {
+      return { error: options.signOutError }
+    }
+
+    emit(null)
+    return { error: null }
+  }
+
+  function createQuery(table: 'profiles' | 'game_progress'): FakeQuery {
+    let operation: 'select' | 'update' | 'insert' | 'upsert' = 'select'
+    let values: Record<string, unknown> = {}
+
+    function execute(): QueryResult {
+      if (table === 'profiles') {
+        if (operation === 'select') {
+          return { data: profiles[0] ?? null, error: null }
+        }
+
+        if (operation === 'update') {
+          if (options.profileUpdateError) {
+            return { data: null, error: { message: 'denied' } }
+          }
+
+          const current = profiles[0]
+
+          if (!current) {
+            return { data: null, error: { message: 'missing' } }
+          }
+
+          const updated: Profile = {
+            ...current,
+            display_name:
+              typeof values.display_name === 'string'
+                ? values.display_name
+                : current.display_name,
+          }
+          profiles = [updated]
+          return { data: updated, error: null }
+        }
+
+        return { data: null, error: { message: 'unsupported' } }
+      }
+
+      if (operation === 'select') {
+        return { data: progressRows[0] ?? null, error: null }
+      }
+
+      if (operation === 'insert') {
+        const created: GameProgress = {
+          ...baseProgress,
+          user_id:
+            typeof values.user_id === 'string' ? values.user_id : USER_ID,
+        }
+        progressRows = [created]
+        return { data: created, error: null }
+      }
+
+      const current = progressRows[0] ?? baseProgress
+      const saved: GameProgress = {
+        ...current,
+        current_era:
+          values.current_era as GameProgress['current_era'],
+        puzzle_solved: Boolean(values.puzzle_solved),
+        unlocked_eras: values.unlocked_eras as GameProgress['unlocked_eras'],
+        completed: Boolean(values.completed),
+      }
+      progressRows = [saved]
+      return { data: saved, error: null }
+    }
+
+    const query: FakeQuery = {
+      select: () => query,
+      eq: () => query,
+      update: (nextValues) => {
+        operation = 'update'
+        values = nextValues
+        return query
+      },
+      insert: (nextValues) => {
+        operation = 'insert'
+        values = nextValues
+        return query
+      },
+      upsert: (nextValues) => {
+        operation = 'upsert'
+        values = nextValues
+        return query
+      },
+      maybeSingle: async () => execute(),
+      single: async () => execute(),
+    }
+
+    return query
+  }
+
+  function from(table: string) {
+    if (table !== 'profiles' && table !== 'game_progress') {
+      throw new Error(`Unexpected table ${table}`)
+    }
+
+    return createQuery(table)
+  }
+
+  const client = {
+    auth: {
+      getSession: () =>
+        options.sessionPending
+          ? new Promise<never>(() => undefined)
+          : getSession(),
+      onAuthStateChange,
+      signInWithPassword,
+      signUp,
+      signOut,
+      resend,
+    },
+    from,
+  } as unknown as SupabaseClient
+
+  return {
+    client,
+    getSignUpPayload: () => signUpPayload,
+    getProgressRows: () => progressRows,
+    getResendPayloads: () => resendPayloads,
+  }
+}
+
+function renderApp(options: FakeClientOptions = {}, path = '/') {
+  const fake = createFakeClient(options)
+  const view = render(
     <MemoryRouter initialEntries={[path]}>
-      <App />
+      <AuthProvider client={fake.client}>
+        <App />
+      </AuthProvider>
     </MemoryRouter>,
   )
+
+  return { ...view, fake }
+}
+
+function submitLogin(email: string, password: string) {
+  fireEvent.change(screen.getByLabelText('Email'), {
+    target: { value: email },
+  })
+  fireEvent.change(screen.getByLabelText('Mot de passe'), {
+    target: { value: password },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+}
+
+function submitSignUp(displayName: string, email: string) {
+  fireEvent.click(
+    screen.getByRole('button', { name: "Pas encore de compte ? S'inscrire" }),
+  )
+  fireEvent.change(screen.getByLabelText('Nom de joueur'), {
+    target: { value: displayName },
+  })
+  fireEvent.change(screen.getByLabelText('Email'), {
+    target: { value: email },
+  })
+  fireEvent.change(screen.getByLabelText('Mot de passe'), {
+    target: { value: 'secret1' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Créer le compte' }))
 }
 
 describe('App', () => {
-  it('redirects the root route to the login page', () => {
-    renderAt('/')
+  beforeEach(() => {
+    useGameStore.getState().reset()
+  })
+
+  it('redirects anonymous visitors from the root to login', async () => {
+    renderApp({}, '/')
 
     expect(
-      screen.getByRole('heading', { level: 2, name: 'Connexion' }),
+      await screen.findByRole('heading', { level: 2, name: 'Connexion' }),
     ).toBeTruthy()
   })
 
-  it('renders the museum with every era', () => {
-    renderAt('/museum')
+  it('protects the museum from anonymous visitors', async () => {
+    renderApp({}, '/museum')
 
     expect(
-      screen.getByRole('heading', { level: 2, name: 'Le musée' }),
-    ).toBeTruthy()
-
-    for (const era of ERAS) {
-      expect(screen.getByRole('link', { name: era })).toBeTruthy()
-    }
-  })
-
-  it('renders a valid era route', () => {
-    renderAt('/era/2016-2026')
-
-    expect(
-      screen.getByRole('heading', { level: 2, name: '2016-2026' }),
+      await screen.findByRole('heading', { level: 2, name: 'Connexion' }),
     ).toBeTruthy()
   })
 
-  it('shows the unknown-era state for an invalid era', () => {
-    renderAt('/era/1996-2006')
+  it('restores a session and renders the locked museum', async () => {
+    renderApp({ authenticated: true }, '/')
 
     expect(
-      screen.getByRole('heading', { level: 2, name: 'Ère inconnue' }),
+      await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
+    ).toBeTruthy()
+    expect(screen.getByText(/Bienvenue, Aria/)).toBeTruthy()
+    expect(screen.getAllByText('Verrouillée')).toHaveLength(4)
+  })
+
+  it('opens an unlocked era from the museum', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progress: { ...baseProgress, unlocked_eras: ['2016-2026'] },
+      },
+      '/museum',
+    )
+
+    fireEvent.click(await screen.findByRole('link', { name: '2016-2026' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '2016-2026' }),
     ).toBeTruthy()
   })
 
-  it('shows the not-found page for an unknown route', () => {
-    renderAt('/does-not-exist')
+  it('redirects a direct visit to a locked era back to the museum', async () => {
+    renderApp({ authenticated: true }, '/era/2016-2026')
 
     expect(
-      screen.getByRole('heading', { level: 2, name: 'Page introuvable' }),
+      await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
+    ).toBeTruthy()
+    expect(screen.getByText(/est verrouillée/)).toBeTruthy()
+  })
+
+  it('rejects an invalid era parameter safely', async () => {
+    renderApp({ authenticated: true }, '/era/1996-2006')
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Ère inconnue' }),
     ).toBeTruthy()
   })
 
-  it('renders the game title in the layout', () => {
-    renderAt('/login')
+  it('shows the not-found page for an unknown route', async () => {
+    renderApp({ authenticated: true }, '/inconnu')
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'The Shattered Portal' }),
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Page introuvable',
+      }),
     ).toBeTruthy()
+  })
+
+  it('creates a missing game-progress row', async () => {
+    const { fake } = renderApp(
+      { authenticated: true, progress: null },
+      '/museum',
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
+    ).toBeTruthy()
+    expect(fake.getProgressRows()).toHaveLength(1)
+  })
+
+  it('renders a solved, completed playthrough', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progress: {
+          ...baseProgress,
+          puzzle_solved: true,
+          completed: true,
+        },
+      },
+      '/museum',
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
+    ).toBeTruthy()
+    expect(screen.getByText('reconstruit')).toBeTruthy()
+    expect(screen.getByText('terminée')).toBeTruthy()
+  })
+
+  it('updates the player display name', async () => {
+    renderApp({ authenticated: true }, '/museum')
+
+    const input = await screen.findByLabelText('Nom de joueur')
+    fireEvent.change(input, { target: { value: 'Nova' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+
+    expect(await screen.findByText('Nom de joueur mis à jour.')).toBeTruthy()
+    expect(screen.getByText(/Bienvenue, Nova/)).toBeTruthy()
+  })
+
+  it('shows a safe error when the profile update fails', async () => {
+    renderApp(
+      { authenticated: true, profileUpdateError: true },
+      '/museum',
+    )
+
+    const input = await screen.findByLabelText('Nom de joueur')
+    fireEvent.change(input, { target: { value: 'Nova' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+
+    expect(
+      await screen.findByText('Impossible de mettre à jour le profil.'),
+    ).toBeTruthy()
+  })
+
+  it('signs in and opens the museum', async () => {
+    renderApp({}, '/login')
+
+    await screen.findByLabelText('Email')
+    submitLogin('aria@example.com', 'secret1')
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
+    ).toBeTruthy()
+  })
+
+  it('shows a safe error for invalid credentials', async () => {
+    renderApp(
+      {
+        signInError: new AuthError('bad credentials', 400, 'invalid_credentials'),
+      },
+      '/login',
+    )
+
+    await screen.findByLabelText('Email')
+    submitLogin('aria@example.com', 'secret1')
+
+    expect(
+      await screen.findByText('Email ou mot de passe incorrect.'),
+    ).toBeTruthy()
+  })
+
+  it('asks for email confirmation after registration', async () => {
+    renderApp({}, '/login')
+
+    await screen.findByLabelText('Email')
+    submitSignUp('Nova', 'nova@example.com')
+
+    expect(await screen.findByText(/Compte créé/)).toBeTruthy()
+    expect(
+      screen.queryByRole('heading', { level: 2, name: 'Le musée' }),
+    ).toBeNull()
+  })
+
+  it('offers to resend the confirmation email after an unconfirmed sign-in', async () => {
+    const { fake } = renderApp(
+      {
+        signInError: new AuthError(
+          'email not confirmed',
+          400,
+          'email_not_confirmed',
+        ),
+      },
+      '/login',
+    )
+
+    await screen.findByLabelText('Email')
+    submitLogin('aria@example.com', 'secret1')
+
+    expect(
+      await screen.findByText(
+        'Confirmez votre adresse email avant de vous connecter.',
+      ),
+    ).toBeTruthy()
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: "Renvoyer l'email de confirmation",
+      }),
+    )
+
+    expect(
+      await screen.findByText(/Un nouvel email de confirmation a été envoyé/),
+    ).toBeTruthy()
+    expect(fake.getResendPayloads()).toHaveLength(1)
+    expect(fake.getResendPayloads()[0]).toMatchObject({
+      type: 'signup',
+      email: 'aria@example.com',
+    })
+    expect(fake.getResendPayloads()[0]?.options?.emailRedirectTo).toMatch(
+      /\/login$/,
+    )
+  })
+
+  it('shows a safe error when resending the confirmation email fails', async () => {
+    const { fake } = renderApp(
+      {
+        signInError: new AuthError(
+          'email not confirmed',
+          400,
+          'email_not_confirmed',
+        ),
+        resendError: new AuthError(
+          'email rate limit',
+          429,
+          'over_email_send_rate_limit',
+        ),
+      },
+      '/login',
+    )
+
+    await screen.findByLabelText('Email')
+    submitLogin('aria@example.com', 'secret1')
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: "Renvoyer l'email de confirmation",
+      }),
+    )
+
+    expect(
+      await screen.findByText(
+        "L'envoi de l'email de confirmation est limité. Vérifiez votre boîte email ou réessayez dans une heure.",
+      ),
+    ).toBeTruthy()
+    expect(fake.getResendPayloads()).toHaveLength(1)
+  })
+
+  it('requires an email before resending the confirmation', async () => {
+    const { fake } = renderApp(
+      {
+        signInError: new AuthError(
+          'email not confirmed',
+          400,
+          'email_not_confirmed',
+        ),
+      },
+      '/login',
+    )
+
+    await screen.findByLabelText('Email')
+    submitLogin('aria@example.com', 'secret1')
+    await screen.findByRole('button', {
+      name: "Renvoyer l'email de confirmation",
+    })
+
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: '' },
+    })
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: "Renvoyer l'email de confirmation",
+      }),
+    )
+
+    expect(
+      await screen.findByText('Renseignez votre adresse email.'),
+    ).toBeTruthy()
+    expect(fake.getResendPayloads()).toHaveLength(0)
+  })
+
+  it('explains the confirmation-email rate limit on registration', async () => {
+    renderApp(
+      {
+        signUpError: new AuthError(
+          'email rate limit',
+          429,
+          'over_email_send_rate_limit',
+        ),
+      },
+      '/login',
+    )
+
+    await screen.findByLabelText('Email')
+    submitSignUp('Nova', 'nova@example.com')
+
+    expect(
+      await screen.findByText(
+        "L'envoi de l'email de confirmation est limité. Vérifiez votre boîte email ou réessayez dans une heure.",
+      ),
+    ).toBeTruthy()
+  })
+
+  it('enters the museum after registration when confirmation is disabled', async () => {
+    renderApp({ requireEmailConfirmation: false }, '/login')
+
+    await screen.findByLabelText('Email')
+    submitSignUp('Nova', 'nova@example.com')
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
+    ).toBeTruthy()
+    expect(screen.getByText(/Bienvenue, Nova/)).toBeTruthy()
+  })
+
+  it('returns to the requested protected route after sign-in', async () => {
+    renderApp(
+      {
+        progress: { ...baseProgress, unlocked_eras: ['2016-2026'] },
+      },
+      '/era/2016-2026',
+    )
+
+    await screen.findByLabelText('Email')
+    submitLogin('aria@example.com', 'secret1')
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '2016-2026' }),
+    ).toBeTruthy()
+  })
+
+  it('signs out and returns to the login page', async () => {
+    renderApp({ authenticated: true }, '/museum')
+
+    await screen.findByRole('heading', { level: 2, name: 'Le musée' })
+    fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Connexion' }),
+    ).toBeTruthy()
+  })
+
+  it('shows a safe error when sign-out fails', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        signOutError: new AuthError('boom', 500, 'unexpected_failure'),
+      },
+      '/museum',
+    )
+
+    await screen.findByRole('heading', { level: 2, name: 'Le musée' })
+    fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }))
+
+    expect(
+      await screen.findByText('Déconnexion impossible. Réessayez.'),
+    ).toBeTruthy()
+  })
+
+  it('shows a retry panel when player data cannot load', async () => {
+    renderApp({ authenticated: true, profile: null }, '/museum')
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Progression indisponible',
+      }),
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+
+    expect(
+      await screen.findByText('Profil introuvable. Reconnectez-vous.'),
+    ).toBeTruthy()
+  })
+
+  it('falls back to login when session restoration fails', async () => {
+    renderApp({ getSessionError: true }, '/')
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Connexion' }),
+    ).toBeTruthy()
+  })
+
+  it('falls back to login when the session request rejects', async () => {
+    renderApp({ getSessionRejects: true }, '/')
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Connexion' }),
+    ).toBeTruthy()
+  })
+
+  it('shows the session-restoration state while it is pending', async () => {
+    renderApp({ sessionPending: true }, '/')
+
+    expect(
+      await screen.findByText('Restauration de la session…'),
+    ).toBeTruthy()
+  })
+
+  it('shows the restoration state on the login page too', async () => {
+    renderApp({ sessionPending: true }, '/login')
+
+    expect(
+      await screen.findByText('Restauration de la session…'),
+    ).toBeTruthy()
+  })
+
+  it('redirects an authenticated visitor away from the login page', async () => {
+    renderApp({ authenticated: true }, '/login')
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
+    ).toBeTruthy()
+  })
+
+  it('validates the email, password and display name before submitting', async () => {
+    renderApp({}, '/login')
+
+    await screen.findByLabelText('Email')
+    const form = screen.getByRole('button', { name: 'Se connecter' })
+      .closest('form') as HTMLFormElement | null
+
+    expect(form).not.toBeNull()
+    fireEvent.submit(form as HTMLFormElement)
+    expect(
+      await screen.findByText('Renseignez votre adresse email.'),
+    ).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: 'aria@example.com' },
+    })
+    fireEvent.change(screen.getByLabelText('Mot de passe'), {
+      target: { value: '123' },
+    })
+    fireEvent.submit(form as HTMLFormElement)
+    expect(
+      await screen.findByText(
+        'Le mot de passe doit contenir au moins 6 caractères.',
+      ),
+    ).toBeTruthy()
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: "Pas encore de compte ? S'inscrire",
+      }),
+    )
+    fireEvent.change(screen.getByLabelText('Mot de passe'), {
+      target: { value: 'secret1' },
+    })
+    fireEvent.submit(form as HTMLFormElement)
+    expect(
+      await screen.findByText('Choisissez un nom de joueur.'),
+    ).toBeTruthy()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Déjà un compte ? Se connecter' }),
+    )
+    expect(screen.getByRole('heading', { level: 2, name: 'Connexion' })).toBeTruthy()
   })
 })
