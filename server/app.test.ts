@@ -6,6 +6,8 @@ import { createApp } from './app.js'
 const config = {
   port: 3000,
   clientOrigin: 'http://localhost:5173',
+  supabaseUrl: 'https://example.supabase.co',
+  supabaseAnonKey: 'test-publishable-key',
 }
 const oversizedBody = JSON.stringify({ payload: 'x'.repeat(16_384) })
 
