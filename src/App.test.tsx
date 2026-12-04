@@ -5,11 +5,11 @@ import {
   type SupabaseClient,
 } from '@supabase/supabase-js'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import { useGameStore } from './store/useGameStore'
-import type { GameProgress, Profile } from './types'
+import type { GameProgress, HistoricalEvent, Profile } from './types'
 
 const USER_ID = '11111111-1111-4111-8111-111111111111'
 const TIMESTAMP = '2026-12-04T00:00:00Z'
@@ -39,6 +39,41 @@ const completedProgress: GameProgress = {
   puzzle_solved: true,
   unlocked_eras: ['2006-2016', '2016-2026', '2026-2036', '2036-2046'],
   completed: true,
+}
+
+function makeEraEvents(
+  era: HistoricalEvent['era'] = '2006-2016',
+  firstYear = 2006,
+  isProjected = false,
+): HistoricalEvent[] {
+  return Array.from({ length: 4 }, (_unused, index) => ({
+    id: `${era}-event-${index + 1}`,
+    title: `Souvenir ${index + 1}`,
+    description: `Description du souvenir ${index + 1}.`,
+    era,
+    isGood: index % 2 === 0,
+    year: firstYear + index,
+    narration: [
+      `Récit ${index + 1}, première ligne.`,
+      `Récit ${index + 1}, deuxième ligne.`,
+    ],
+    spriteKey: index === 0 ? 'social-network' : `souvenir-${index + 1}`,
+    isProjected,
+  }))
+}
+
+function stubEraEventsResponse(events: HistoricalEvent[]) {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        era: events[0]?.era ?? '2006-2016',
+        events,
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    ),
+  )
+  vi.stubGlobal('fetch', fetcher)
+  return fetcher
 }
 
 function makeSession(): Session {
@@ -416,6 +451,10 @@ function submitSignUp(displayName: string, email: string) {
 }
 
 describe('App', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   beforeEach(() => {
     useGameStore.getState().reset()
   })
@@ -758,8 +797,10 @@ describe('App', () => {
     ).toBeTruthy()
   })
 
-  it('renders the era shell and returns to the museum', async () => {
-    renderApp(
+  it('loads events, narrates them, and unlocks the next era on return', async () => {
+    const events = makeEraEvents()
+    const fetcher = stubEraEventsResponse(events)
+    const { fake } = renderApp(
       {
         authenticated: true,
         progress: {
@@ -775,13 +816,121 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: '2006-2016' }),
     ).toBeTruthy()
-    expect(screen.getByText(/narrateur et les cartes/)).toBeTruthy()
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Souvenir 1' }),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('img', { name: 'Souvenir 1' }).querySelectorAll('rect'),
+    ).not.toHaveLength(0)
+    expect(fetcher.mock.calls[0][1]?.headers).toEqual({
+      Accept: 'application/json',
+      Authorization: 'Bearer fake-access-token',
+    })
 
-    fireEvent.click(screen.getByRole('link', { name: 'Retour au musée' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuer' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Terminer le récit' }),
+    )
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Poser une question à BYTE' }),
+    )
+    fireEvent.change(screen.getByLabelText('Votre question'), {
+      target: { value: 'Pourquoi est-ce arrivé ?' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }))
+    expect(
+      await screen.findByText(/Mon carnet de réponses arrive bientôt/),
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Terminer' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Événement suivant' }),
+    )
 
+    for (let index = 1; index < events.length; index += 1) {
+      expect(
+        await screen.findByRole('heading', {
+          level: 3,
+          name: events[index].title,
+        }),
+      ).toBeTruthy()
+      fireEvent.click(await screen.findByRole('button', { name: 'Continuer' }))
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Terminer le récit' }),
+      )
+
+      if (index < events.length - 1) {
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Événement suivant' }),
+        )
+      }
+    }
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Retour au musée' }),
+    )
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
     ).toBeTruthy()
+    expect(fake.getProgressRows()[0].unlocked_eras).toContain('2016-2026')
+  })
+
+  it('marks future era events as simulated', async () => {
+    const events = makeEraEvents('2026-2036', 2028, true)
+    stubEraEventsResponse(events)
+    renderApp(
+      {
+        authenticated: true,
+        progress: {
+          ...baseProgress,
+          current_era: '2026-2036',
+          puzzle_solved: true,
+          unlocked_eras: ['2006-2016', '2016-2026', '2026-2036'],
+        },
+      },
+      '/era/2026-2036',
+    )
+
+    expect(await screen.findByText('Simulé')).toBeTruthy()
+    expect(screen.getByText('+ Événement positif')).toBeTruthy()
+  })
+
+  it('retries when the event API is temporarily unavailable', async () => {
+    const events = makeEraEvents()
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ era: '2006-2016', events }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+    vi.stubGlobal('fetch', fetcher)
+    renderApp(
+      {
+        authenticated: true,
+        progress: {
+          ...baseProgress,
+          current_era: '2006-2016',
+          puzzle_solved: true,
+          unlocked_eras: ['2006-2016'],
+        },
+      },
+      '/era/2006-2016',
+    )
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Impossible de charger les événements',
+      }),
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Souvenir 1' }),
+    ).toBeTruthy()
+    expect(fetcher).toHaveBeenCalledTimes(2)
   })
 
   it('renders the ending and replays the game', async () => {

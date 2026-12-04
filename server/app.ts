@@ -4,6 +4,7 @@ import express, {
   type RequestHandler,
 } from 'express'
 import type { ServerEnv } from './env.js'
+import { createChatRouter, type ChatStreamFactory } from './routes/chat.js'
 import { createEraEventsRouter } from './routes/era-events.js'
 import type { SupabaseClientFactory } from './supabase.js'
 
@@ -11,6 +12,7 @@ const REQUEST_BODY_LIMIT = '16kb'
 
 export interface CreateAppOptions {
   clientFactory?: SupabaseClientFactory
+  chatStreamFactory?: ChatStreamFactory
 }
 
 interface ApiError {
@@ -29,6 +31,10 @@ export function createApp(
   app.use(createCorsMiddleware(config.clientOrigin))
   app.use(express.json({ limit: REQUEST_BODY_LIMIT }))
   app.get('/health', healthHandler)
+  app.use(
+    '/api/chat',
+    createChatRouter(config, options.clientFactory, options.chatStreamFactory),
+  )
   app.use('/api/eras', createEraEventsRouter(config, options.clientFactory))
   app.use(notFoundHandler)
   app.use(apiErrorHandler)
