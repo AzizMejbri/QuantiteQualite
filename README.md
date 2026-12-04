@@ -7,7 +7,7 @@ A pixel-art puzzle-adventure built with React, Vite, Supabase, and Express. See 
 ```bash
 npm ci
 npm run dev          # Vite dev server (the game itself)
-npm run dev:server   # Express API (health check today; see server/app.ts)
+npm run dev:server   # Express API (health check + GET /api/eras/:era/events; see server/app.ts)
 ```
 
 Copy `.env.example` → `.env.local` for the client, and `server/.env.example` → `server/.env` for the server, filling in your Supabase project's URL and public anon key in both.
@@ -19,10 +19,13 @@ Copy `.env.example` → `.env.local` for the client, and `server/.env.example` �
 Start it:
 
 ```bash
+CLIENT_ORIGIN=http://localhost:5173 \
 SUPABASE_URL=https://your-project-ref.supabase.co \
 SUPABASE_ANON_KEY=sb_publishable_your_key_here \
 npx tsx server/mcp/http-entry.ts
 ```
+
+(`CLIENT_ORIGIN`/`PORT` are required by the shared server env loader even though the MCP transport itself doesn't use CORS — any value works here.)
 
 It listens on `http://localhost:8787/mcp` (override with `MCP_PORT`) using the Streamable HTTP transport.
 
@@ -54,4 +57,4 @@ Every tool validates the bearer token with Supabase before doing anything, and e
 
 ### Known gap
 
-There's no `/api/eras/:era/events` endpoint yet (planned, see `ARCHITECTURE.md` §4.5), so there's currently no MCP tool for era content itself — only the museum/portal progression milestones that are actually implemented today.
+Era content (the curated events for a given era) is available over plain REST at `GET /api/eras/:era/events` (see `server/routes/era-events.ts`), not through MCP — there's no MCP tool for era content itself, only the museum/portal progression milestones above. An AI agent that wants to read event content calls the REST endpoint directly with the same Supabase bearer token.
