@@ -15,19 +15,19 @@ export interface EraMeta {
 export const ERA_META: Record<Era, EraMeta> = {
   '2006-2016': {
     tagline: 'Les premiers fils du réseau mondial.',
-    accent: '#5ce1e6',
+    accent: '#ffcd75',
   },
   '2016-2026': {
     tagline: 'Les algorithmes apprennent à rêver.',
-    accent: '#ff7ab6',
+    accent: '#41a6f6',
   },
   '2026-2036': {
     tagline: 'Les mondes synthétiques prennent forme.',
-    accent: '#a78bfa',
+    accent: '#a7f070',
   },
   '2036-2046': {
     tagline: 'La mémoire devient quantique.',
-    accent: '#ffd166',
+    accent: '#ef7d57',
   },
 }
 

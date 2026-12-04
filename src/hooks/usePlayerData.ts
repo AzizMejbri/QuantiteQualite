@@ -4,10 +4,17 @@ import { toUserMessage } from '../lib/errors'
 import {
   fetchGameProgress,
   fetchProfile,
+  saveGameProgress as persistGameProgress,
   updateDisplayName as updateProfileDisplayName,
 } from '../lib/persistence'
+import { NEW_GAME_PROGRESS } from '../lib/progress'
 import { useGameStore } from '../store/useGameStore'
-import type { GameProgress, PlayerDataOutlet, Profile } from '../types'
+import type {
+  GameProgress,
+  GameProgressUpdate,
+  PlayerDataOutlet,
+  Profile,
+} from '../types'
 
 export type PlayerDataStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -85,22 +92,45 @@ export function usePlayerData(): PlayerDataState {
     setReloadToken((token) => token + 1)
   }, [])
 
-  const outlet: PlayerDataOutlet | null = player
-    ? {
-        profile: player.profile,
-        progress: player.progress,
-        updateDisplayName: async (displayName: string) => {
-          const updated = await updateProfileDisplayName(
-            client,
-            player.userId,
-            displayName,
-          )
-          setPlayer({ ...player, profile: updated })
-          setPlayerName(updated.display_name)
-        },
-        reload,
-      }
-    : null
+  let outlet: PlayerDataOutlet | null = null
+
+  if (player) {
+    const { userId: playerId, profile, progress } = player
+
+    const saveProgress = async (update: GameProgressUpdate) => {
+      const saved = await persistGameProgress(client, playerId, update)
+      setPlayer({ userId: playerId, profile, progress: saved })
+      hydrate(profile.display_name, saved)
+      return saved
+    }
+
+    outlet = {
+      profile,
+      progress,
+      updateDisplayName: async (displayName: string) => {
+        const updated = await updateProfileDisplayName(
+          client,
+          playerId,
+          displayName,
+        )
+        setPlayer({ userId: playerId, profile: updated, progress })
+        setPlayerName(updated.display_name)
+      },
+      saveProgress,
+      startNewGame: async () => {
+        await saveProgress(NEW_GAME_PROGRESS)
+      },
+      enterMuseum: async () => {
+        await saveProgress({
+          current_era: 'museum',
+          puzzle_solved: false,
+          unlocked_eras: [...progress.unlocked_eras],
+          completed: progress.completed,
+        })
+      },
+      reload,
+    }
+  }
 
   return { status: loadStatus, error, outlet, reload }
 }

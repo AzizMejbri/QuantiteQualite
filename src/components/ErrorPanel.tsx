@@ -1,3 +1,7 @@
+import { PixelButton } from './pixel/PixelButton'
+import { PixelPanel } from './pixel/PixelPanel'
+import styles from './StatusPanel.module.css'
+
 interface ErrorPanelProps {
   title: string
   message: string | null
@@ -6,15 +10,13 @@ interface ErrorPanelProps {
 
 export function ErrorPanel({ title, message, onRetry }: ErrorPanelProps) {
   return (
-    <section className="panel panel--status" role="alert">
-      <span className="status-glyph" aria-hidden="true">
+    <PixelPanel className={styles.status} role="alert" tone="dark">
+      <span className={styles.glyph} aria-hidden="true">
         !
       </span>
-      <h2>{title}</h2>
-      <p className="panel-copy">{message}</p>
-      <button className="button button-primary" type="button" onClick={onRetry}>
-        Réessayer
-      </button>
-    </section>
+      <h2 className={styles.title}>{title}</h2>
+      <p className={styles.copy}>{message}</p>
+      <PixelButton onClick={onRetry}>Réessayer</PixelButton>
+    </PixelPanel>
   )
 }

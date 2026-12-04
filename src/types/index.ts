@@ -8,6 +8,10 @@ export interface HistoricalEvent {
   description: string
   era: Era
   isGood: boolean
+  year: number
+  narration: string[]
+  spriteKey: string
+  isProjected: boolean
 }
 
 export interface GameState {
@@ -34,9 +38,19 @@ export interface GameProgress {
   updated_at: string
 }
 
+export interface GameProgressUpdate {
+  current_era: GameProgress['current_era']
+  puzzle_solved: boolean
+  unlocked_eras: Era[]
+  completed: boolean
+}
+
 export interface PlayerDataOutlet {
   profile: Profile
   progress: GameProgress
   updateDisplayName: (displayName: string) => Promise<void>
+  saveProgress: (update: GameProgressUpdate) => Promise<GameProgress>
+  startNewGame: () => Promise<void>
+  enterMuseum: () => Promise<void>
   reload: () => void
 }

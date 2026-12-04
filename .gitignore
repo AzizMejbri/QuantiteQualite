@@ -5,7 +5,9 @@ coverage-artifacts/
 test-results.json
 .scannerwork/
 sonar-analysis/
+supabase/migrations/
 *.local
+*.md
 .env
 .env.*
 !.env.example

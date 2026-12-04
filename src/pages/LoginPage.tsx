@@ -3,13 +3,95 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { LoadingPanel } from '../components/LoadingPanel'
 import { PortalMark } from '../components/PortalMark'
+import { PixelButton } from '../components/pixel/PixelButton'
+import { PixelPanel } from '../components/pixel/PixelPanel'
+import { PixelPortal } from '../components/pixel/PixelPortal'
+import { PixelTabs, type PixelTab } from '../components/pixel/PixelTabs'
 import { AuthenticationError } from '../lib/auth'
-import { PASSWORD_MIN_LENGTH } from '../lib/constants'
+import { DISPLAY_NAME_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../lib/constants'
 import { ERAS } from '../lib/era'
 import { toUserMessage } from '../lib/errors'
 import { readLoginRedirect } from '../lib/navigation'
+import styles from './LoginPage.module.css'
 
 type AuthMode = 'signin' | 'signup'
+
+const TABS: PixelTab<AuthMode>[] = [
+  { id: 'signin', label: 'Connexion' },
+  { id: 'signup', label: 'Inscription' },
+]
+
+function LorePanel() {
+  return (
+    <aside className={styles.lore}>
+      <p className={styles.eyebrow}>Nuit de l'Info 2026 · TPS Challenge</p>
+      <p className={styles.loreTitle}>
+        Le temps
+        <br />
+        <span>se fissure.</span>
+      </p>
+      <p className={styles.loreCopy}>
+        Quatre ères. Un portail brisé. Rejoignez le musée et recomposez les
+        souvenirs qui relient 2006 à 2046.
+      </p>
+      <ol className={styles.eraList} aria-label="Les quatre ères">
+        {ERAS.map((era, index) => (
+          <li key={era} className={styles.era}>
+            <span className={styles.eraIndex}>
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <span>{era}</span>
+          </li>
+        ))}
+      </ol>
+      <span className={styles.portal} aria-hidden="true">
+        <PixelPortal state="broken" />
+      </span>
+    </aside>
+  )
+}
+
+interface AuthMessagesProps {
+  error: string | null
+  notice: string | null
+  needsConfirmation: boolean
+  isResending: boolean
+  onResend: () => void
+}
+
+function AuthMessages({
+  error,
+  notice,
+  needsConfirmation,
+  isResending,
+  onResend,
+}: AuthMessagesProps) {
+  return (
+    <>
+      {error ? (
+        <div className={styles.message} role="alert">
+          <span aria-hidden="true">!</span>
+          <p>{error}</p>
+        </div>
+      ) : null}
+      {notice ? (
+        <p className={styles.notice} role="status">
+          {notice}
+        </p>
+      ) : null}
+      {needsConfirmation ? (
+        <PixelButton
+          disabled={isResending}
+          onClick={onResend}
+          size="small"
+          variant="ghost"
+        >
+          {isResending ? 'Envoi…' : "Renvoyer l'email de confirmation"}
+        </PixelButton>
+      ) : null}
+    </>
+  )
+}
 
 export function LoginPage() {
   const { status, signIn, signUp, resendConfirmation } = useAuth()
@@ -35,8 +117,8 @@ export function LoginPage() {
     return <Navigate to={destination} replace />
   }
 
-  function switchMode() {
-    setMode((current) => (current === 'signin' ? 'signup' : 'signin'))
+  function changeMode(next: AuthMode) {
+    setMode(next)
     setError(null)
     setNotice(null)
     setNeedsConfirmation(false)
@@ -56,7 +138,7 @@ export function LoginPage() {
     try {
       await resendConfirmation(email)
       setNotice(
-        "Un nouvel email de confirmation a été envoyé. Vérifiez votre boîte de réception.",
+        'Un nouvel email de confirmation a été envoyé. Vérifiez votre boîte de réception.',
       )
     } catch (resendError) {
       setError(toUserMessage(resendError))
@@ -65,26 +147,48 @@ export function LoginPage() {
     }
   }
 
+  function validate(): string | null {
+    if (!email.trim()) {
+      return 'Renseignez votre adresse email.'
+    }
+
+    if (password.length < PASSWORD_MIN_LENGTH) {
+      return `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères.`
+    }
+
+    if (mode === 'signup' && !displayName.trim()) {
+      return 'Choisissez un nom de joueur.'
+    }
+
+    return null
+  }
+
+  async function submitSignUp(): Promise<boolean> {
+    const result = await signUp(email, password, displayName)
+
+    if (!result.needsEmailConfirmation) {
+      return false
+    }
+
+    setMode('signin')
+    setPassword('')
+    setNeedsConfirmation(true)
+    setNotice(
+      'Compte créé. Vérifiez votre boîte email pour confirmer votre adresse, puis connectez-vous.',
+    )
+    return true
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
     setNotice(null)
     setNeedsConfirmation(false)
 
-    if (!email.trim()) {
-      setError('Renseignez votre adresse email.')
-      return
-    }
+    const validationError = validate()
 
-    if (password.length < PASSWORD_MIN_LENGTH) {
-      setError(
-        `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères.`,
-      )
-      return
-    }
-
-    if (mode === 'signup' && !displayName.trim()) {
-      setError('Choisissez un nom de joueur.')
+    if (validationError) {
+      setError(validationError)
       return
     }
 
@@ -92,19 +196,9 @@ export function LoginPage() {
 
     try {
       if (mode === 'signup') {
-        const { needsEmailConfirmation } = await signUp(
-          email,
-          password,
-          displayName,
-        )
+        const pendingConfirmation = await submitSignUp()
 
-        if (needsEmailConfirmation) {
-          setMode('signin')
-          setPassword('')
-          setNeedsConfirmation(true)
-          setNotice(
-            'Compte créé. Vérifiez votre boîte email pour confirmer votre adresse, puis connectez-vous.',
-          )
+        if (pendingConfirmation) {
           return
         }
       } else {
@@ -124,73 +218,52 @@ export function LoginPage() {
   }
 
   const isSignUp = mode === 'signup'
+  const submitLabel = isSignUp ? 'Créer le compte' : 'Se connecter'
 
   return (
-    <section className="auth-stage" aria-labelledby="login-title">
-      <aside className="auth-lore">
-        <p className="eyebrow">
-          <span className="eyebrow-dot" aria-hidden="true" />
-          Nuit de l'Info 2026 · TPS Challenge
-        </p>
-        <p className="lore-title">
-          Le temps
-          <br />
-          <span>se fissure.</span>
-        </p>
-        <p className="lore-copy">
-          Quatre ères. Un portail brisé. Rejoignez le musée et recomposez les
-          souvenirs qui relient 2006 à 2046.
-        </p>
-        <div className="lore-eras" aria-hidden="true">
-          {ERAS.map((era, index) => (
-            <span className="lore-era" key={era}>
-              <span className="lore-era-index">
-                {String(index + 1).padStart(2, '0')}
-              </span>
-              <span className="lore-era-years">{era}</span>
-            </span>
-          ))}
-        </div>
-        <div className="portal-orb" aria-hidden="true">
-          <span className="orb-halo" />
-          <span className="orb-ring" />
-          <span className="orb-ring orb-ring--inner" />
-          <span className="orb-core" />
-        </div>
-      </aside>
+    <section className={styles.stage} aria-labelledby="login-title">
+      <LorePanel />
 
-      <div className="auth-card">
-        <div className="auth-card-head">
-          <span className="auth-card-mark">
+      <PixelPanel className={styles.card} tone="dark">
+        <div className={styles.cardHead}>
+          <span className={styles.mark}>
             <PortalMark />
           </span>
-          <p className="eyebrow">
+          <p className={styles.eyebrow}>
             {isSignUp ? 'Nouveau visiteur' : 'Accès visiteur'}
           </p>
         </div>
-        <h2 id="login-title">{isSignUp ? 'Créer un compte' : 'Connexion'}</h2>
-        <p className="auth-card-copy">
+        <h2 className={styles.title} id="login-title">
+          {isSignUp ? 'Créer un compte' : 'Connexion'}
+        </h2>
+        <PixelTabs
+          tabs={TABS}
+          active={mode}
+          label="Mode d'authentification"
+          onChange={changeMode}
+        />
+        <p className={styles.copy}>
           {isSignUp
             ? 'Choisissez un nom de joueur. Votre progression sera liée à votre compte.'
             : 'Reprenez votre progression là où le portail vous a laissé.'}
         </p>
 
-        <form className="form" onSubmit={handleSubmit}>
+        <form className={styles.form} onSubmit={handleSubmit}>
           {isSignUp ? (
-            <label className="field">
+            <label className={styles.field}>
               <span>Nom de joueur</span>
               <input
                 name="displayName"
                 value={displayName}
                 onChange={(event) => setDisplayName(event.target.value)}
                 autoComplete="nickname"
-                maxLength={50}
+                maxLength={DISPLAY_NAME_MAX_LENGTH}
                 placeholder="Votre nom dans les chroniques"
                 required
               />
             </label>
           ) : null}
-          <label className="field">
+          <label className={styles.field}>
             <span>Email</span>
             <input
               type="email"
@@ -203,7 +276,7 @@ export function LoginPage() {
               required
             />
           </label>
-          <label className="field">
+          <label className={styles.field}>
             <span>Mot de passe</span>
             <input
               type="password"
@@ -217,64 +290,28 @@ export function LoginPage() {
               required
             />
           </label>
-          <p className="field-hint" id="password-hint">
+          <p className={styles.hint} id="password-hint">
             {PASSWORD_MIN_LENGTH} caractères minimum.
           </p>
 
-          {error ? (
-            <p className="form-message form-message--error" role="alert">
-              {error}
-            </p>
-          ) : null}
-          {notice ? (
-            <p className="form-message form-message--notice" role="status">
-              {notice}
-            </p>
-          ) : null}
-          {needsConfirmation ? (
-            <button
-              className="link-button"
-              type="button"
-              onClick={handleResend}
-              disabled={isSubmitting || isResending}
-            >
-              {isResending
-                ? 'Envoi…'
-                : "Renvoyer l'email de confirmation"}
-            </button>
-          ) : null}
+          <AuthMessages
+            error={error}
+            notice={notice}
+            needsConfirmation={needsConfirmation}
+            isResending={isResending}
+            onResend={() => void handleResend()}
+          />
 
-          <button
-            className="button button-primary button-wide"
-            type="submit"
-            disabled={isSubmitting}
-          >
-            <span>
-              {isSubmitting
-                ? 'Patientez…'
-                : isSignUp
-                  ? 'Créer le compte'
-                  : 'Se connecter'}
-            </span>
-            <span className="button-arrow" aria-hidden="true">
-              →
-            </span>
-          </button>
+          <PixelButton type="submit" disabled={isSubmitting} fullWidth>
+            {isSubmitting ? 'Patientez…' : submitLabel}
+          </PixelButton>
         </form>
 
-        <div className="auth-switch">
-          <button className="link-button" type="button" onClick={switchMode}>
-            {isSignUp
-              ? 'Déjà un compte ? Se connecter'
-              : "Pas encore de compte ? S'inscrire"}
-          </button>
-        </div>
-
-        <p className="auth-footnote">
-          <span className="status-dot" aria-hidden="true" />
+        <p className={styles.footnote}>
+          <span aria-hidden="true" className={styles.dot} />
           Session sécurisée par Supabase
         </p>
-      </div>
+      </PixelPanel>
     </section>
   )
 }

@@ -30,6 +30,14 @@ const baseProgress: GameProgress = {
   updated_at: TIMESTAMP,
 }
 
+const completedProgress: GameProgress = {
+  ...baseProgress,
+  current_era: '2036-2046',
+  puzzle_solved: true,
+  unlocked_eras: ['2006-2016', '2016-2026', '2026-2036', '2036-2046'],
+  completed: true,
+}
+
 function makeSession(): Session {
   return {
     access_token: 'fake-access-token',
@@ -59,6 +67,7 @@ interface FakeClientOptions {
   signOutError?: AuthError
   resendError?: AuthError
   profileUpdateError?: boolean
+  progressSaveError?: boolean
   profile?: Profile | null
   progress?: GameProgress | null
 }
@@ -223,66 +232,87 @@ function createFakeClient(options: FakeClientOptions = {}) {
     return { error: null }
   }
 
+  function executeGameProgress(
+    operation: 'select' | 'insert' | 'upsert',
+    values: Record<string, unknown>,
+  ): QueryResult {
+    if (operation === 'select') {
+      return { data: progressRows[0] ?? null, error: null }
+    }
+
+    if (operation === 'insert') {
+      const created: GameProgress = {
+        ...baseProgress,
+        user_id:
+          typeof values.user_id === 'string' ? values.user_id : USER_ID,
+      }
+      progressRows = [created]
+      return { data: created, error: null }
+    }
+
+    if (options.progressSaveError) {
+      return { data: null, error: { message: 'denied' } }
+    }
+
+    const current = progressRows[0] ?? baseProgress
+    const saved: GameProgress = {
+      ...current,
+      current_era: values.current_era as GameProgress['current_era'],
+      puzzle_solved: Boolean(values.puzzle_solved),
+      unlocked_eras: values.unlocked_eras as GameProgress['unlocked_eras'],
+      completed: Boolean(values.completed),
+    }
+    progressRows = [saved]
+    return { data: saved, error: null }
+  }
+
+  function executeProfile(
+    operation: 'select' | 'update',
+    values: Record<string, unknown>,
+  ): QueryResult {
+    if (operation === 'select') {
+      return { data: profiles[0] ?? null, error: null }
+    }
+
+    if (options.profileUpdateError) {
+      return { data: null, error: { message: 'denied' } }
+    }
+
+    const current = profiles[0]
+
+    if (!current) {
+      return { data: null, error: { message: 'missing' } }
+    }
+
+    const updated: Profile = {
+      ...current,
+      display_name:
+        typeof values.display_name === 'string'
+          ? values.display_name
+          : current.display_name,
+    }
+    profiles = [updated]
+    return { data: updated, error: null }
+  }
+
   function createQuery(table: 'profiles' | 'game_progress'): FakeQuery {
     let operation: 'select' | 'update' | 'insert' | 'upsert' = 'select'
     let values: Record<string, unknown> = {}
 
     function execute(): QueryResult {
       if (table === 'profiles') {
-        if (operation === 'select') {
-          return { data: profiles[0] ?? null, error: null }
-        }
-
-        if (operation === 'update') {
-          if (options.profileUpdateError) {
-            return { data: null, error: { message: 'denied' } }
-          }
-
-          const current = profiles[0]
-
-          if (!current) {
-            return { data: null, error: { message: 'missing' } }
-          }
-
-          const updated: Profile = {
-            ...current,
-            display_name:
-              typeof values.display_name === 'string'
-                ? values.display_name
-                : current.display_name,
-          }
-          profiles = [updated]
-          return { data: updated, error: null }
-        }
-
-        return { data: null, error: { message: 'unsupported' } }
-      }
-
-      if (operation === 'select') {
-        return { data: progressRows[0] ?? null, error: null }
+        return executeProfile(operation === 'update' ? 'update' : 'select', values)
       }
 
       if (operation === 'insert') {
-        const created: GameProgress = {
-          ...baseProgress,
-          user_id:
-            typeof values.user_id === 'string' ? values.user_id : USER_ID,
-        }
-        progressRows = [created]
-        return { data: created, error: null }
+        return executeGameProgress('insert', values)
       }
 
-      const current = progressRows[0] ?? baseProgress
-      const saved: GameProgress = {
-        ...current,
-        current_era:
-          values.current_era as GameProgress['current_era'],
-        puzzle_solved: Boolean(values.puzzle_solved),
-        unlocked_eras: values.unlocked_eras as GameProgress['unlocked_eras'],
-        completed: Boolean(values.completed),
+      if (operation === 'upsert') {
+        return executeGameProgress('upsert', values)
       }
-      progressRows = [saved]
-      return { data: saved, error: null }
+
+      return executeGameProgress('select', values)
     }
 
     const query: FakeQuery = {
@@ -364,10 +394,12 @@ function submitLogin(email: string, password: string) {
   fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
 }
 
+function openRegistration() {
+  fireEvent.click(screen.getByRole('tab', { name: 'Inscription' }))
+}
+
 function submitSignUp(displayName: string, email: string) {
-  fireEvent.click(
-    screen.getByRole('button', { name: "Pas encore de compte ? S'inscrire" }),
-  )
+  openRegistration()
   fireEvent.change(screen.getByLabelText('Nom de joueur'), {
     target: { value: displayName },
   })
@@ -385,11 +417,17 @@ describe('App', () => {
     useGameStore.getState().reset()
   })
 
-  it('redirects anonymous visitors from the root to login', async () => {
+  it('shows the public title screen at the root', async () => {
     renderApp({}, '/')
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Connexion' }),
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'The Shattered Portal',
+      }),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: "Se connecter / S'inscrire" }),
     ).toBeTruthy()
   })
 
@@ -401,34 +439,162 @@ describe('App', () => {
     ).toBeTruthy()
   })
 
-  it('restores a session and renders the locked museum', async () => {
+  it('sends an authenticated visitor without a game back to the title', async () => {
+    renderApp({ authenticated: true }, '/museum')
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'The Shattered Portal',
+      }),
+    ).toBeTruthy()
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Bienvenue, Aria' }),
+    ).toBeTruthy()
+  })
+
+  it('shows a retry panel when a protected screen cannot load player data', async () => {
+    renderApp({ authenticated: true, profile: null }, '/museum')
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Progression indisponible',
+      }),
+    ).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+
+    expect(
+      await screen.findByText('Profil introuvable. Reconnectez-vous.'),
+    ).toBeTruthy()
+  })
+
+  it('restores a session and shows the player menu', async () => {
     renderApp({ authenticated: true }, '/')
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Bienvenue, Aria' }),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: 'Nouvelle partie' }),
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Continuer' })).toBeNull()
+  })
+
+  it('shows Continue only when a saved game exists', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progress: { ...baseProgress, unlocked_eras: ['2006-2016'] },
+      },
+      '/',
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuer' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '2046' }),
+    ).toBeTruthy()
+  })
+
+  it('starts a new game and enters the intro', async () => {
+    const { fake } = renderApp({ authenticated: true }, '/')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle partie' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '2046' }),
+    ).toBeTruthy()
+    expect(fake.getProgressRows()[0]).toMatchObject({
+      current_era: 'intro',
+      puzzle_solved: false,
+      unlocked_eras: ['2006-2016'],
+      completed: false,
+    })
+  })
+
+  it('enters the museum from the intro', async () => {
+    const { fake } = renderApp(
+      {
+        authenticated: true,
+        progress: { ...baseProgress, unlocked_eras: ['2006-2016'] },
+      },
+      '/intro',
+    )
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Entrer dans le musée' }),
+    )
 
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
     ).toBeTruthy()
-    expect(screen.getByText(/Bienvenue, Aria/)).toBeTruthy()
-    expect(screen.getAllByText('Verrouillée')).toHaveLength(4)
+    expect(fake.getProgressRows()[0]).toMatchObject({ current_era: 'museum' })
   })
 
-  it('opens an unlocked era from the museum', async () => {
+  it('asks for confirmation before erasing a saved game', async () => {
+    const { fake } = renderApp(
+      {
+        authenticated: true,
+        progress: {
+          ...baseProgress,
+          current_era: 'museum',
+          unlocked_eras: ['2006-2016'],
+        },
+      },
+      '/',
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle partie' }))
+    expect(
+      await screen.findByRole('dialog', { name: 'Effacer la partie ?' }),
+    ).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nouvelle partie' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmer' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '2046' }),
+    ).toBeTruthy()
+    expect(fake.getProgressRows()[0]).toMatchObject({
+      current_era: 'intro',
+      unlocked_eras: ['2006-2016'],
+    })
+  })
+
+  it('continues into the saved era', async () => {
     renderApp(
       {
         authenticated: true,
-        progress: { ...baseProgress, unlocked_eras: ['2016-2026'] },
+        progress: {
+          ...baseProgress,
+          current_era: '2016-2026',
+          puzzle_solved: true,
+          unlocked_eras: ['2006-2016', '2016-2026'],
+        },
       },
-      '/museum',
+      '/',
     )
 
-    fireEvent.click(await screen.findByRole('link', { name: '2016-2026' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuer' }))
 
     expect(
       await screen.findByRole('heading', { level: 2, name: '2016-2026' }),
     ).toBeTruthy()
   })
 
-  it('redirects a direct visit to a locked era back to the museum', async () => {
-    renderApp({ authenticated: true }, '/era/2016-2026')
+  it('redirects a visit to a locked era back to the museum', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progress: { ...baseProgress, unlocked_eras: ['2006-2016'] },
+      },
+      '/era/2016-2026',
+    )
 
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
@@ -436,11 +602,22 @@ describe('App', () => {
     expect(screen.getByText(/est verrouillée/)).toBeTruthy()
   })
 
-  it('rejects an invalid era parameter safely', async () => {
-    renderApp({ authenticated: true }, '/era/1996-2006')
+  it('redirects an era that is not the current one', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progress: {
+          ...baseProgress,
+          current_era: '2006-2016',
+          puzzle_solved: true,
+          unlocked_eras: ['2006-2016', '2016-2026'],
+        },
+      },
+      '/era/2016-2026',
+    )
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Ère inconnue' }),
+      await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
     ).toBeTruthy()
   })
 
@@ -453,74 +630,458 @@ describe('App', () => {
         name: 'Page introuvable',
       }),
     ).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Retour au titre' })).toBeTruthy()
   })
 
-  it('creates a missing game-progress row', async () => {
-    const { fake } = renderApp(
-      { authenticated: true, progress: null },
-      '/museum',
+  it('skips the intro with the Escape key', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progress: { ...baseProgress, unlocked_eras: ['2006-2016'] },
+      },
+      '/intro',
+    )
+
+    await screen.findByRole('heading', { level: 2, name: '2046' })
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    expect(
+      await screen.findByRole(
+        'heading',
+        { level: 2, name: 'Le musée' },
+        { timeout: 3000 },
+      ),
+    ).toBeTruthy()
+  })
+
+  it('skips the intro with the footer button', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progress: { ...baseProgress, unlocked_eras: ['2006-2016'] },
+      },
+      '/intro',
+    )
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: "Passer l'intro" }),
     )
 
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
     ).toBeTruthy()
-    expect(fake.getProgressRows()).toHaveLength(1)
   })
 
-  it('renders a solved, completed playthrough', async () => {
+  it('ignores non-Escape keys on the intro', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progress: { ...baseProgress, unlocked_eras: ['2006-2016'] },
+      },
+      '/intro',
+    )
+
+    await screen.findByRole('heading', { level: 2, name: '2046' })
+    fireEvent.keyDown(document, { key: 'Enter' })
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: '2046' }),
+    ).toBeTruthy()
+  })
+
+  it('sends an intro visit without a saved game back to the title', async () => {
+    renderApp({ authenticated: true }, '/intro')
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Bienvenue, Aria' }),
+    ).toBeTruthy()
+  })
+
+  it('redirects a completed intro visit to the ending', async () => {
+    renderApp(
+      { authenticated: true, progress: completedProgress },
+      '/intro',
+    )
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Le portail restauré',
+      }),
+    ).toBeTruthy()
+  })
+
+  it('shows a safe error when entering the museum fails', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progressSaveError: true,
+        progress: { ...baseProgress, unlocked_eras: ['2006-2016'] },
+      },
+      '/intro',
+    )
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Entrer dans le musée' }),
+    )
+
+    expect(
+      await screen.findByText("Impossible d'enregistrer la progression."),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('heading', { level: 2, name: '2046' }),
+    ).toBeTruthy()
+  })
+
+  it('rejects an invalid era parameter safely', async () => {
+    renderApp({ authenticated: true }, '/era/1996-2006')
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Ère inconnue' }),
+    ).toBeTruthy()
+  })
+
+  it('redirects a completed era visit to the ending', async () => {
+    renderApp(
+      { authenticated: true, progress: completedProgress },
+      '/era/2006-2016',
+    )
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Le portail restauré',
+      }),
+    ).toBeTruthy()
+  })
+
+  it('renders the era shell and returns to the museum', async () => {
     renderApp(
       {
         authenticated: true,
         progress: {
           ...baseProgress,
+          current_era: '2006-2016',
           puzzle_solved: true,
-          completed: true,
+          unlocked_eras: ['2006-2016'],
         },
       },
+      '/era/2006-2016',
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '2006-2016' }),
+    ).toBeTruthy()
+    expect(screen.getByText(/narrateur et les cartes/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Retour au musée' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
+    ).toBeTruthy()
+  })
+
+  it('renders the ending and replays the game', async () => {
+    const { fake } = renderApp(
+      { authenticated: true, progress: completedProgress },
+      '/ending',
+    )
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Le portail restauré',
+      }),
+    ).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rejouer' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmer' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '2046' }),
+    ).toBeTruthy()
+    expect(fake.getProgressRows()[0]).toMatchObject({
+      current_era: 'intro',
+      completed: false,
+    })
+  })
+
+  it('cancels replaying the game', async () => {
+    renderApp(
+      { authenticated: true, progress: completedProgress },
+      '/ending',
+    )
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Rejouer' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Le portail restauré' }),
+    ).toBeTruthy()
+  })
+
+  it('shows a safe error when replaying fails', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progressSaveError: true,
+        progress: completedProgress,
+      },
+      '/ending',
+    )
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Rejouer' }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmer' }))
+
+    expect(
+      await screen.findByText("Impossible d'enregistrer la progression."),
+    ).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('redirects an incomplete ending to the saved screen', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progress: {
+          ...baseProgress,
+          current_era: 'museum',
+          unlocked_eras: ['2006-2016'],
+        },
+      },
+      '/ending',
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
+    ).toBeTruthy()
+  })
+
+  it('opens the portal shell from the museum', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progress: { ...baseProgress, unlocked_eras: ['2006-2016'] },
+      },
+      '/museum',
+    )
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Examiner le portail' }),
+    )
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Le Portail Brisé' }),
+    ).toBeTruthy()
+    expect(screen.getByText(/encore scellé/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer le panneau' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('opens an era through a restored portal', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progress: {
+          ...baseProgress,
+          current_era: '2006-2016',
+          puzzle_solved: true,
+          unlocked_eras: ['2006-2016'],
+        },
+      },
+      '/museum',
+    )
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Examiner le portail' }),
+    )
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Ouvrir le portail' }),
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '2006-2016' }),
+    ).toBeTruthy()
+  })
+
+  it('shows the epilogue link on a completed museum visit', async () => {
+    renderApp(
+      { authenticated: true, progress: completedProgress },
       '/museum',
     )
 
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
     ).toBeTruthy()
-    expect(screen.getByText('reconstruit')).toBeTruthy()
-    expect(screen.getByText('terminée')).toBeTruthy()
+    expect(screen.getByText(/fin de la chronique/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('link', { name: "Voir l'épilogue" }))
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Le portail restauré',
+      }),
+    ).toBeTruthy()
   })
 
-  it('updates the player display name', async () => {
-    renderApp({ authenticated: true }, '/museum')
+  it('opens the target era from a solved portal in the museum', async () => {
+    const { fake } = renderApp(
+      {
+        authenticated: true,
+        progress: {
+          ...baseProgress,
+          current_era: 'museum',
+          puzzle_solved: true,
+          unlocked_eras: ['2006-2016'],
+        },
+      },
+      '/museum',
+    )
 
-    const input = await screen.findByLabelText('Nom de joueur')
-    fireEvent.change(input, { target: { value: 'Nova' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Examiner le portail' }),
+    )
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Ouvrir le portail' }),
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '2006-2016' }),
+    ).toBeTruthy()
+    expect(fake.getProgressRows()[0]).toMatchObject({
+      current_era: '2006-2016',
+      puzzle_solved: true,
+      unlocked_eras: ['2006-2016'],
+    })
+  })
+
+  it('shows a safe error when the portal cannot open', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progressSaveError: true,
+        progress: {
+          ...baseProgress,
+          current_era: 'museum',
+          puzzle_solved: true,
+          unlocked_eras: ['2006-2016'],
+        },
+      },
+      '/museum',
+    )
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Examiner le portail' }),
+    )
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Ouvrir le portail' }),
+    )
+
+    expect(
+      await screen.findByText("Impossible d'enregistrer la progression."),
+    ).toBeTruthy()
+  })
+
+  it('updates the display name from the title settings', async () => {
+    renderApp({ authenticated: true }, '/')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Réglages' }))
+    fireEvent.change(screen.getByLabelText('Nom de joueur'), {
+      target: { value: 'Nova' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
 
     expect(await screen.findByText('Nom de joueur mis à jour.')).toBeTruthy()
-    expect(screen.getByText(/Bienvenue, Nova/)).toBeTruthy()
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Bienvenue, Nova' }),
+    ).toBeTruthy()
+  })
+
+  it('closes the settings dialog without saving', async () => {
+    renderApp({ authenticated: true }, '/')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Réglages' }))
+    expect(
+      await screen.findByRole('dialog', { name: 'Réglages' }),
+    ).toBeTruthy()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Bienvenue, Aria' }),
+    ).toBeTruthy()
   })
 
   it('shows a safe error when the profile update fails', async () => {
     renderApp(
       { authenticated: true, profileUpdateError: true },
-      '/museum',
+      '/',
     )
 
-    const input = await screen.findByLabelText('Nom de joueur')
-    fireEvent.change(input, { target: { value: 'Nova' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Réglages' }))
+    fireEvent.change(screen.getByLabelText('Nom de joueur'), {
+      target: { value: 'Nova' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
 
     expect(
       await screen.findByText('Impossible de mettre à jour le profil.'),
     ).toBeTruthy()
   })
 
-  it('signs in and opens the museum', async () => {
+  it('shows a safe error when starting a game fails', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progressSaveError: true,
+        progress: { ...baseProgress, unlocked_eras: ['2006-2016'] },
+      },
+      '/',
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle partie' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmer' }))
+
+    expect(
+      await screen.findByText("Impossible d'enregistrer la progression."),
+    ).toBeTruthy()
+  })
+
+  it('shows a retry panel when player data cannot load', async () => {
+    renderApp({ authenticated: true, profile: null }, '/')
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Progression indisponible',
+      }),
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+
+    expect(
+      await screen.findByText('Profil introuvable. Reconnectez-vous.'),
+    ).toBeTruthy()
+  })
+
+  it('signs in and returns to the title', async () => {
     renderApp({}, '/login')
 
     await screen.findByLabelText('Email')
     submitLogin('aria@example.com', 'secret1')
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Bienvenue, Aria',
+      }),
     ).toBeTruthy()
   })
 
@@ -548,7 +1109,10 @@ describe('App', () => {
 
     expect(await screen.findByText(/Compte créé/)).toBeTruthy()
     expect(
-      screen.queryByRole('heading', { level: 2, name: 'Le musée' }),
+      screen.queryByRole('heading', {
+        level: 2,
+        name: 'Bienvenue, Nova',
+      }),
     ).toBeNull()
   })
 
@@ -679,42 +1243,53 @@ describe('App', () => {
     ).toBeTruthy()
   })
 
-  it('enters the museum after registration when confirmation is disabled', async () => {
+  it('enters the title after registration when confirmation is disabled', async () => {
     renderApp({ requireEmailConfirmation: false }, '/login')
 
     await screen.findByLabelText('Email')
     submitSignUp('Nova', 'nova@example.com')
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Bienvenue, Nova',
+      }),
     ).toBeTruthy()
-    expect(screen.getByText(/Bienvenue, Nova/)).toBeTruthy()
   })
 
   it('returns to the requested protected route after sign-in', async () => {
     renderApp(
       {
-        progress: { ...baseProgress, unlocked_eras: ['2016-2026'] },
+        progress: { ...baseProgress, unlocked_eras: ['2006-2016'] },
       },
-      '/era/2016-2026',
+      '/museum',
     )
 
     await screen.findByLabelText('Email')
     submitLogin('aria@example.com', 'secret1')
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: '2016-2026' }),
+      await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
     ).toBeTruthy()
   })
 
-  it('signs out and returns to the login page', async () => {
-    renderApp({ authenticated: true }, '/museum')
+  it('signs out and returns to the title', async () => {
+    renderApp(
+      {
+        authenticated: true,
+        progress: { ...baseProgress, unlocked_eras: ['2006-2016'] },
+      },
+      '/museum',
+    )
 
     await screen.findByRole('heading', { level: 2, name: 'Le musée' })
     fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }))
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Connexion' }),
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'The Shattered Portal',
+      }),
     ).toBeTruthy()
   })
 
@@ -723,6 +1298,7 @@ describe('App', () => {
       {
         authenticated: true,
         signOutError: new AuthError('boom', 500, 'unexpected_failure'),
+        progress: { ...baseProgress, unlocked_eras: ['2006-2016'] },
       },
       '/museum',
     )
@@ -735,35 +1311,25 @@ describe('App', () => {
     ).toBeTruthy()
   })
 
-  it('shows a retry panel when player data cannot load', async () => {
-    renderApp({ authenticated: true, profile: null }, '/museum')
+  it('falls back to the title when session restoration fails', async () => {
+    renderApp({ getSessionError: true }, '/')
 
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: 'Progression indisponible',
+        name: 'The Shattered Portal',
       }),
     ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
-
-    expect(
-      await screen.findByText('Profil introuvable. Reconnectez-vous.'),
-    ).toBeTruthy()
   })
 
-  it('falls back to login when session restoration fails', async () => {
-    renderApp({ getSessionError: true }, '/')
-
-    expect(
-      await screen.findByRole('heading', { level: 2, name: 'Connexion' }),
-    ).toBeTruthy()
-  })
-
-  it('falls back to login when the session request rejects', async () => {
+  it('falls back to the title when the session request rejects', async () => {
     renderApp({ getSessionRejects: true }, '/')
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Connexion' }),
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'The Shattered Portal',
+      }),
     ).toBeTruthy()
   })
 
@@ -787,8 +1353,26 @@ describe('App', () => {
     renderApp({ authenticated: true }, '/login')
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Le musée' }),
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Bienvenue, Aria',
+      }),
     ).toBeTruthy()
+  })
+
+  it('supports arrow-key navigation between the auth tabs', async () => {
+    renderApp({}, '/login')
+
+    const signInTab = await screen.findByRole('tab', { name: 'Connexion' })
+    fireEvent.keyDown(signInTab, { key: 'ArrowRight' })
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Créer un compte' }),
+    ).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Inscription' })).toHaveProperty(
+      'tabIndex',
+      0,
+    )
   })
 
   it('validates the email, password and display name before submitting', async () => {
@@ -817,11 +1401,7 @@ describe('App', () => {
       ),
     ).toBeTruthy()
 
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: "Pas encore de compte ? S'inscrire",
-      }),
-    )
+    openRegistration()
     fireEvent.change(screen.getByLabelText('Mot de passe'), {
       target: { value: 'secret1' },
     })
@@ -830,9 +1410,9 @@ describe('App', () => {
       await screen.findByText('Choisissez un nom de joueur.'),
     ).toBeTruthy()
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Déjà un compte ? Se connecter' }),
-    )
-    expect(screen.getByRole('heading', { level: 2, name: 'Connexion' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'Connexion' }))
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Connexion' }),
+    ).toBeTruthy()
   })
 })

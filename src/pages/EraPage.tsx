@@ -1,93 +1,136 @@
 import type { CSSProperties } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Navigate, useParams } from 'react-router-dom'
+import { DialogBox } from '../components/DialogBox'
+import { EraPips } from '../components/pixel/EraPips'
+import { PixelLink } from '../components/pixel/PixelLink'
+import { PixelPanel } from '../components/pixel/PixelPanel'
+import { PixelSprite } from '../components/pixel/PixelSprite'
+import { MASCOT_PALETTE, MASCOT_SPRITE } from '../components/pixel/sprites'
 import { usePlayerOutlet } from '../hooks/usePlayerOutlet'
-import { ERAS, ERA_META, isEra } from '../lib/era'
+import { ERAS, ERA_META, isEra, type Era } from '../lib/era'
+import { canAccessEra } from '../lib/progress'
+import type { GameProgress } from '../types'
+import styles from './EraPage.module.css'
+
+function EraHud({ era, progress }: { era: Era; progress: GameProgress }) {
+  const index = ERAS.indexOf(era)
+
+  return (
+    <div className={styles.hud}>
+      <span className={styles.hudEra}>Ère {era}</span>
+      <EraPips progress={progress} />
+      <span className={styles.hudMeta}>
+        Archive {index + 1} / {ERAS.length} · Événement 1 / ?
+      </span>
+    </div>
+  )
+}
+
+function EventStage({ era }: { era: Era }) {
+  const meta = ERA_META[era]
+  const startYear = era.slice(0, 4)
+
+  return (
+    <PixelPanel
+      className={styles.eventStage}
+      tone="dark"
+      style={{ '--era-accent': meta.accent } as CSSProperties}
+    >
+      <div className={styles.eventHead}>
+        <span className={styles.eventTag}>Événement 01</span>
+        <span className={styles.eventYear}>{startYear}</span>
+      </div>
+      <div className={styles.illustration} aria-hidden="true">
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+      <h3 className={styles.eventTitle}>Les souvenirs se rassemblent</h3>
+      <p className={styles.eventCopy}>
+        {meta.tagline} Les souvenirs de cette ère ne sont pas encore illustrés.
+        Le narrateur et les cartes d'événements arrivent bientôt.
+      </p>
+    </PixelPanel>
+  )
+}
+
+function NarratorShell() {
+  return (
+    <DialogBox
+      name="BYTE"
+      actions={
+        <PixelLink to="/museum" variant="ghost">
+          Retour au musée
+        </PixelLink>
+      }
+    >
+      <div className={styles.narrator}>
+        <span className={styles.mascot} aria-hidden="true">
+          <PixelSprite rows={MASCOT_SPRITE} palette={MASCOT_PALETTE} />
+        </span>
+        <p>
+          Cette ère est encore silencieuse. Bientôt, je vous raconterai ses
+          grands événements, un souvenir à la fois. Pour l'instant, le portail
+          vous ramène au musée.
+        </p>
+      </div>
+    </DialogBox>
+  )
+}
+
+function UnknownEra() {
+  return (
+    <section className={styles.unknown} aria-labelledby="unknown-era-title">
+      <PixelPanel className={styles.unknownPanel} tone="dark">
+        <p className={styles.unknownCode} aria-hidden="true">
+          ?
+        </p>
+        <p className={styles.eyebrow}>Coordonnée inconnue</p>
+        <h2 className={styles.unknownTitle} id="unknown-era-title">
+          Ère inconnue
+        </h2>
+        <p className={styles.unknownCopy}>
+          Cette période n'existe pas dans le portail.
+        </p>
+        <PixelLink to="/museum">Retour au musée</PixelLink>
+      </PixelPanel>
+    </section>
+  )
+}
 
 export function EraPage() {
   const { eraId } = useParams()
   const { progress } = usePlayerOutlet()
 
   if (!isEra(eraId)) {
-    return (
-      <section className="status-page" aria-labelledby="unknown-era-title">
-        <p className="status-code" aria-hidden="true">
-          ?
-        </p>
-        <p className="eyebrow">Coordonnée inconnue</p>
-        <h2 id="unknown-era-title">Ère inconnue</h2>
-        <p className="panel-copy">
-          Cette période n'existe pas dans le portail.
-        </p>
-        <Link className="button button-primary" to="/museum">
-          Retour au musée
-        </Link>
-      </section>
-    )
+    return <UnknownEra />
   }
 
-  if (!progress.unlocked_eras.includes(eraId)) {
+  if (progress.completed) {
+    return <Navigate to="/ending" replace />
+  }
+
+  if (!canAccessEra(progress, eraId)) {
     return <Navigate to="/museum" replace state={{ lockedEra: eraId }} />
   }
 
-  const meta = ERA_META[eraId]
-  const eraIndex = ERAS.indexOf(eraId)
-
   return (
-    <section
-      className="era-stage"
-      aria-labelledby="era-title"
-      style={{ '--era-accent': meta.accent } as CSSProperties}
-    >
-      <div className="era-hero">
-        <Link className="back-link" to="/museum">
-          <span aria-hidden="true">←</span>
-          Musée
-        </Link>
-        <p className="eyebrow">
-          <span className="eyebrow-dot" aria-hidden="true" />
-          Ère active · Archive {eraIndex + 1} / {ERAS.length}
-        </p>
-        <h2 id="era-title">{eraId}</h2>
-        <p className="era-hero-tagline">{meta.tagline}</p>
-        <p className="hero-copy">
-          Le portail est stable. Les souvenirs de cette époque se reconstituent
-          lentement.
-        </p>
-        <Link className="button button-primary" to="/museum">
-          Retour au musée
-        </Link>
+    <section className={styles.stage} aria-labelledby="era-title">
+      <EraHud era={eraId} progress={progress} />
+      <div className={styles.heading}>
+        <p className={styles.eyebrow}>Ère active · Archive restaurée</p>
+        <h2 className={styles.title} id="era-title">
+          {eraId}
+        </h2>
       </div>
-
-      <div className="era-vista" aria-hidden="true">
-        <span />
-      </div>
-
-      <ol className="era-track" aria-label="Frise des ères">
-        {ERAS.map((era) => (
-          <li key={era} className={era === eraId ? 'is-active' : undefined}>
-            <span className="track-dot" aria-hidden="true" />
-            <span className="track-label">{era}</span>
-          </li>
-        ))}
-      </ol>
-
-      <div className="era-fragments">
-        <article className="fragment-card">
-          <span className="fragment-index">Fragment 01</span>
-          <h3>Signal</h3>
-          <p>Une fréquence ancienne traverse encore les salles.</p>
-        </article>
-        <article className="fragment-card">
-          <span className="fragment-index">Fragment 02</span>
-          <h3>Mémoire</h3>
-          <p>Les archives de cette ère se recomposent, fragment par fragment.</p>
-        </article>
-        <article className="fragment-card">
-          <span className="fragment-index">Fragment 03</span>
-          <h3>Écho</h3>
-          <p>Quelque chose attend derrière le portail.</p>
-        </article>
-      </div>
+      <EventStage era={eraId} />
+      <NarratorShell />
     </section>
   )
 }

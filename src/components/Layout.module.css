@@ -1,0 +1,122 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 6);
+  width: min(100%, 1280px);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding:
+    max(calc(var(--px) * 5), env(safe-area-inset-top))
+    max(calc(var(--px) * 5), env(safe-area-inset-right))
+    max(calc(var(--px) * 4), env(safe-area-inset-bottom))
+    max(calc(var(--px) * 5), env(safe-area-inset-left));
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: calc(var(--px) * 4);
+  padding-bottom: calc(var(--px) * 4);
+  border-bottom: var(--px) solid var(--bg-mid);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: var(--px) solid var(--primary-neon);
+  background: var(--bg-dark);
+  box-shadow: var(--px) var(--px) 0 #05060d;
+  color: var(--primary-neon);
+}
+
+.mark svg {
+  width: 28px;
+  height: 28px;
+}
+
+.title {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.subtitle {
+  display: block;
+  color: var(--text-muted);
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(var(--px) * 2);
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: calc(var(--px) * 2) 0 calc(var(--px) * 6);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(var(--px) * 3);
+  padding-top: calc(var(--px) * 3);
+  border-top: var(--px) solid var(--bg-mid);
+  color: var(--text-muted);
+  font-size: 16px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.separator {
+  width: 24px;
+  height: var(--px);
+  background: var(--primary-neon);
+}
+
+@media (max-width: 640px) {
+  .shell {
+    gap: calc(var(--px) * 4);
+    padding: calc(var(--px) * 3);
+  }
+
+  .header {
+    align-items: flex-start;
+  }
+
+  .mark {
+    width: 40px;
+    height: 40px;
+  }
+
+  .title {
+    font-size: 9px;
+  }
+
+  .subtitle {
+    display: none;
+  }
+
+  .footer {
+    font-size: 14px;
+  }
+}

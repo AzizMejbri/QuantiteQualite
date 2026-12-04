@@ -1,0 +1,28 @@
+.panel {
+  position: relative;
+  min-width: 0;
+  padding: calc(var(--px) * 5);
+  border: var(--px) solid var(--primary-neon);
+  background: var(--panel);
+  box-shadow: var(--px) var(--px) 0 #05060d;
+  color: var(--text);
+}
+
+.dark {
+  border-color: var(--bg-mid);
+  background: var(--bg-dark);
+}
+
+.accent {
+  border-color: var(--warn);
+}
+
+.compact {
+  padding: calc(var(--px) * 3);
+}
+
+@media (max-width: 560px) {
+  .panel {
+    padding: calc(var(--px) * 3);
+  }
+}

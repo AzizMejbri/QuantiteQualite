@@ -1,0 +1,217 @@
+.stage {
+  display: grid;
+  gap: calc(var(--px) * 5);
+  width: min(100%, 980px);
+}
+
+.scene {
+  position: relative;
+  min-height: 340px;
+  padding: calc(var(--px) * 8);
+  border: var(--px) solid var(--bg-mid);
+  background: var(--bg-dark);
+  box-shadow: var(--px) var(--px) 0 #05060d;
+  overflow: hidden;
+}
+
+.skyline {
+  position: absolute;
+  inset: auto 0 0;
+  height: 58%;
+  pointer-events: none;
+}
+
+.building {
+  position: absolute;
+  bottom: 0;
+  border-top: var(--px) solid var(--bg-mid);
+  border-right: var(--px) solid var(--bg-dark);
+  background: var(--panel);
+}
+
+.b1 {
+  left: 1%;
+  width: 11%;
+  height: 42%;
+}
+
+.b2 {
+  left: 14%;
+  width: 9%;
+  height: 68%;
+  background: var(--bg-mid);
+}
+
+.b3 {
+  left: 25%;
+  width: 14%;
+  height: 52%;
+}
+
+.b4 {
+  left: 42%;
+  width: 8%;
+  height: 84%;
+  background: var(--bg-mid);
+}
+
+.b5 {
+  left: 53%;
+  width: 13%;
+  height: 58%;
+}
+
+.b6 {
+  left: 70%;
+  width: 11%;
+  height: 74%;
+  background: var(--bg-mid);
+}
+
+.b7 {
+  left: 84%;
+  width: 14%;
+  height: 47%;
+}
+
+.sceneCopy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: calc(var(--px) * 3);
+  max-width: 56%;
+}
+
+.eyebrow {
+  color: var(--warn);
+  font-family: var(--font-display);
+  font-size: 8px;
+  line-height: 1.8;
+  text-transform: uppercase;
+}
+
+.title {
+  color: var(--primary-neon);
+  font-family: var(--font-display);
+  font-size: clamp(40px, 11vw, 88px);
+  line-height: 1.2;
+  text-shadow:
+    calc(var(--px) * 2) 0 var(--glitch-a),
+    calc(var(--px) * -2) 0 var(--glitch-b);
+  animation: intro-glitch 1.8s steps(1) infinite;
+}
+
+.copy {
+  max-width: 38ch;
+  color: var(--text);
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+.player {
+  position: absolute;
+  right: 8%;
+  bottom: 12%;
+  z-index: 2;
+  width: 72px;
+  animation: intro-flicker 0.9s steps(2) infinite;
+}
+
+.mascotLine {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--px) * 4);
+}
+
+.mascot {
+  flex: 0 0 48px;
+  width: 48px;
+  padding: var(--px);
+  border: var(--px) solid var(--bg-mid);
+  background: var(--bg-dark);
+}
+
+.error {
+  color: var(--warn);
+  font-size: 20px;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: calc(var(--px) * 3);
+}
+
+.footerHint {
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 8px;
+  text-transform: uppercase;
+}
+
+@keyframes intro-glitch {
+  0%,
+  78%,
+  100% {
+    transform: translate(0, 0);
+  }
+
+  80% {
+    transform: translate(calc(var(--px) * -1), 0);
+  }
+
+  84% {
+    transform: translate(var(--px), 0);
+  }
+
+  88% {
+    transform: translate(0, calc(var(--px) * -1));
+  }
+}
+
+@keyframes intro-flicker {
+  0%,
+  100% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+
+  45% {
+    opacity: 0.4;
+    transform: translate(calc(var(--px) * -1), 0);
+  }
+
+  55% {
+    opacity: 1;
+    transform: translate(var(--px), 0);
+  }
+}
+
+@media (max-width: 640px) {
+  .scene {
+    min-height: 300px;
+    padding: calc(var(--px) * 5);
+  }
+
+  .sceneCopy {
+    max-width: 72%;
+  }
+
+  .player {
+    right: 4%;
+    bottom: 8%;
+    width: 52px;
+  }
+}
+
+@media (max-width: 430px) {
+  .sceneCopy {
+    max-width: 100%;
+  }
+
+  .player {
+    opacity: 0.5;
+  }
+}

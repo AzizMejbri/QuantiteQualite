@@ -1,0 +1,11 @@
+.portal {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--primary-neon);
+  image-rendering: pixelated;
+}
+
+.core {
+  fill: var(--portal-accent, var(--warn));
+}
