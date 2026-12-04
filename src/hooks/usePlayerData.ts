@@ -4,10 +4,17 @@ import { toUserMessage } from '../lib/errors'
 import {
   fetchGameProgress,
   fetchProfile,
+  saveGameProgress as persistGameProgress,
   updateDisplayName as updateProfileDisplayName,
 } from '../lib/persistence'
+import { NEW_GAME_PROGRESS } from '../lib/progress'
 import { useGameStore } from '../store/useGameStore'
-import type { GameProgress, PlayerDataOutlet, Profile } from '../types'
+import type {
+  GameProgress,
+  GameProgressUpdate,
+  PlayerDataOutlet,
+  Profile,
+} from '../types'
 
 export type PlayerDataStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -85,6 +92,39 @@ export function usePlayerData(): PlayerDataState {
     setReloadToken((token) => token + 1)
   }, [])
 
+  const saveProgress = useCallback(
+    async (update: GameProgressUpdate) => {
+      if (!player) {
+        throw new Error('Player data is not loaded.')
+      }
+
+      const saved = await persistGameProgress(client, player.userId, update)
+      setPlayer((current) =>
+        current ? { ...current, progress: saved } : current,
+      )
+      hydrate(player.profile.display_name, saved)
+      return saved
+    },
+    [client, player, hydrate],
+  )
+
+  const startNewGame = useCallback(async () => {
+    await saveProgress(NEW_GAME_PROGRESS)
+  }, [saveProgress])
+
+  const enterMuseum = useCallback(async () => {
+    if (!player) {
+      throw new Error('Player data is not loaded.')
+    }
+
+    await saveProgress({
+      current_era: 'museum',
+      puzzle_solved: false,
+      unlocked_eras: [...player.progress.unlocked_eras],
+      completed: player.progress.completed,
+    })
+  }, [player, saveProgress])
+
   const outlet: PlayerDataOutlet | null = player
     ? {
         profile: player.profile,
@@ -98,6 +138,9 @@ export function usePlayerData(): PlayerDataState {
           setPlayer({ ...player, profile: updated })
           setPlayerName(updated.display_name)
         },
+        saveProgress,
+        startNewGame,
+        enterMuseum,
         reload,
       }
     : null

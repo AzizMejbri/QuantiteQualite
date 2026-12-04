@@ -1,6 +1,6 @@
 import { isEra, type Era } from './era'
 
-const DEFAULT_DESTINATION = '/museum'
+const DEFAULT_DESTINATION = '/'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null

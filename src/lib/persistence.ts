@@ -2,7 +2,11 @@ import { z } from 'zod'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ERAS } from './era'
 import { DISPLAY_NAME_MAX_LENGTH } from './constants'
-import type { Era, GameProgress, Profile } from '../types'
+import type {
+  GameProgress,
+  GameProgressUpdate,
+  Profile,
+} from '../types'
 
 export const PROFILE_COLUMNS = 'id, display_name, created_at, updated_at'
 export const GAME_PROGRESS_COLUMNS =
@@ -118,13 +122,6 @@ export async function updateDisplayName(
   }
 
   return parseRow(profileSchema, data)
-}
-
-export interface GameProgressUpdate {
-  current_era: GameProgress['current_era']
-  puzzle_solved: boolean
-  unlocked_eras: Era[]
-  completed: boolean
 }
 
 async function createGameProgress(

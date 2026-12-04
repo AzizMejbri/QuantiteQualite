@@ -8,22 +8,22 @@ describe('readLoginRedirect', () => {
     )
   })
 
-  it('defaults to the museum without router state', () => {
-    expect(readLoginRedirect(null)).toBe('/museum')
-    expect(readLoginRedirect({})).toBe('/museum')
-    expect(readLoginRedirect('not-a-state')).toBe('/museum')
+  it('defaults to the title screen without router state', () => {
+    expect(readLoginRedirect(null)).toBe('/')
+    expect(readLoginRedirect({})).toBe('/')
+    expect(readLoginRedirect('not-a-state')).toBe('/')
   })
 
   it('rejects absolute and protocol-relative destinations', () => {
-    expect(readLoginRedirect({ from: 'https://evil.example' })).toBe('/museum')
-    expect(readLoginRedirect({ from: '//evil.example' })).toBe('/museum')
-    expect(readLoginRedirect({ from: '/\\evil.example' })).toBe('/museum')
+    expect(readLoginRedirect({ from: 'https://evil.example' })).toBe('/')
+    expect(readLoginRedirect({ from: '//evil.example' })).toBe('/')
+    expect(readLoginRedirect({ from: '/\\evil.example' })).toBe('/')
   })
 
   it('rejects a redirect back to the login page', () => {
-    expect(readLoginRedirect({ from: '/login' })).toBe('/museum')
-    expect(readLoginRedirect({ from: '/login?from=x' })).toBe('/museum')
-    expect(readLoginRedirect({ from: '/login/reset' })).toBe('/museum')
+    expect(readLoginRedirect({ from: '/login' })).toBe('/')
+    expect(readLoginRedirect({ from: '/login?from=x' })).toBe('/')
+    expect(readLoginRedirect({ from: '/login/reset' })).toBe('/')
   })
 })
 
