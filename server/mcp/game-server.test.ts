@@ -78,6 +78,9 @@ function progressWith(overrides: Partial<GameProgress> = {}): GameProgress {
     puzzle_solved: false,
     unlocked_eras: ['2006-2016', '2016-2026'],
     completed: false,
+    chips: 100,
+    wager_wins: 0,
+    wager_attempts: 0,
     updated_at: '2026-12-04T00:00:00Z',
     ...overrides,
   }
@@ -346,6 +349,9 @@ describe('submit_era_sort', () => {
         puzzle_solved: true,
         unlocked_eras: ['2006-2016', '2016-2026', '2026-2036'],
         completed: false,
+        chips: 100,
+        wager_wins: 0,
+        wager_attempts: 0,
       },
       { onConflict: 'user_id' },
     )

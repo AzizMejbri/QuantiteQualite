@@ -10,7 +10,7 @@ import type {
 
 export const PROFILE_COLUMNS = 'id, display_name, created_at, updated_at'
 export const GAME_PROGRESS_COLUMNS =
-  'user_id, current_era, puzzle_solved, unlocked_eras, completed, updated_at'
+  'user_id, current_era, puzzle_solved, unlocked_eras, completed, chips, wager_wins, wager_attempts, updated_at'
 
 const eraSchema = z.enum(ERAS)
 const currentEraSchema = z.union([
@@ -32,6 +32,9 @@ const gameProgressSchema = z.object({
   puzzle_solved: z.boolean(),
   unlocked_eras: z.array(eraSchema),
   completed: z.boolean(),
+  chips: z.number().int().nonnegative(),
+  wager_wins: z.number().int().nonnegative(),
+  wager_attempts: z.number().int().nonnegative(),
   updated_at: z.string().min(1),
 })
 
@@ -176,6 +179,9 @@ export async function saveGameProgress(
         puzzle_solved: update.puzzle_solved,
         unlocked_eras: update.unlocked_eras,
         completed: update.completed,
+        chips: update.chips,
+        wager_wins: update.wager_wins,
+        wager_attempts: update.wager_attempts,
       },
       { onConflict: 'user_id' },
     )

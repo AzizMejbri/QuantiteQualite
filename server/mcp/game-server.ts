@@ -154,6 +154,9 @@ export function createGameServer(options: CreateGameServerOptions = {}): McpServ
           puzzle_solved: true,
           unlocked_eras: unlockedEras,
           completed: progress.completed || !nextEra,
+          chips: progress.chips,
+          wager_wins: progress.wager_wins,
+          wager_attempts: progress.wager_attempts,
         })
       }
 
