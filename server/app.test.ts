@@ -1,6 +1,7 @@
 import type { Server } from 'node:http'
 import { once } from 'node:events'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { SupabaseClient, User } from '@supabase/supabase-js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 
 const config = {
@@ -12,7 +13,9 @@ const oversizedBody = JSON.stringify({ payload: 'x'.repeat(16_384) })
 let server: Server
 
 beforeEach(async () => {
-  server = createApp(config).listen(0)
+  server = createApp(config, {
+    clientFactory: () => createAuthClient(),
+  }).listen(0)
   await once(server, 'listening')
 })
 
@@ -42,6 +45,25 @@ describe('createApp', () => {
 
     expect(response.status).toBe(200)
     expect(response.headers.get('access-control-allow-origin')).toBeNull()
+  })
+
+  it('allows browser preflight requests for the bearer-token event API', async () => {
+    const response = await fetchServer('/api/eras/2006-2016/events', {
+      method: 'OPTIONS',
+      headers: {
+        Origin: config.clientOrigin,
+        'Access-Control-Request-Method': 'GET',
+        'Access-Control-Request-Headers': 'authorization',
+      },
+    })
+
+    expect(response.status).toBe(204)
+    expect(response.headers.get('access-control-allow-origin')).toBe(
+      config.clientOrigin,
+    )
+    expect(
+      response.headers.get('access-control-allow-headers')?.toLowerCase(),
+    ).toContain('authorization')
   })
 
   it('returns a safe JSON response for unknown routes', async () => {
@@ -84,6 +106,70 @@ describe('createApp', () => {
       },
     })
   })
+
+  it('requires a valid Supabase bearer token for era events', async () => {
+    const response = await fetchServer('/api/eras/2006-2016/events')
+
+    expect(response.status).toBe(401)
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: 'unauthorized',
+        message: 'A valid bearer token is required.',
+      },
+    })
+  })
+
+  it('rejects an invalid Supabase bearer token', async () => {
+    const response = await fetchServer('/api/eras/2006-2016/events', {
+      headers: { Authorization: 'Bearer invalid-token' },
+    })
+
+    expect(response.status).toBe(401)
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: 'unauthorized' },
+    })
+  })
+
+  it('rejects invalid era identifiers', async () => {
+    const response = await fetchServer('/api/eras/unknown/events', {
+      headers: { Authorization: 'Bearer valid-token' },
+    })
+
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: 'invalid_era',
+        message: 'Era must be one of the supported game eras.',
+      },
+    })
+  })
+
+  it('returns the typed curated event contract for an authenticated player', async () => {
+    const response = await fetchServer('/api/eras/2006-2016/events', {
+      headers: { Authorization: 'Bearer valid-token' },
+    })
+    const body = (await response.json()) as {
+      era: string
+      events: Array<Record<string, unknown>>
+    }
+
+    expect(response.status).toBe(200)
+    expect(body.era).toBe('2006-2016')
+    expect(body.events.length).toBeGreaterThanOrEqual(4)
+    expect(Object.keys(body.events[0]).sort()).toEqual(
+      [
+        'description',
+        'era',
+        'id',
+        'isGood',
+        'isProjected',
+        'narration',
+        'spriteKey',
+        'title',
+        'year',
+      ].sort(),
+    )
+  })
 })
 
 async function fetchServer(path: string, init?: RequestInit): Promise<Response> {
@@ -94,4 +180,24 @@ async function fetchServer(path: string, init?: RequestInit): Promise<Response> 
   }
 
   return fetch(`http://127.0.0.1:${address.port}${path}`, init)
+}
+
+function createAuthClient(): SupabaseClient {
+  const getUser = vi.fn(async (accessToken?: string) => {
+    if (accessToken !== 'valid-token') {
+      return {
+        data: { user: null },
+        error: { message: 'Invalid token.' },
+      }
+    }
+
+    return {
+      data: { user: { id: '11111111-1111-4111-8111-111111111111' } as User },
+      error: null,
+    }
+  })
+
+  return {
+    auth: { getUser },
+  } as unknown as SupabaseClient
 }

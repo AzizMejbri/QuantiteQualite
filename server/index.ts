@@ -1,6 +1,9 @@
-import 'dotenv/config'
+import { fileURLToPath } from 'node:url'
+import dotenv from 'dotenv'
 import { createApp } from './app.js'
 import { getServerEnv } from './env.js'
+
+dotenv.config({ path: fileURLToPath(new URL('.env', import.meta.url)) })
 
 const config = getServerEnv()
 const server = createApp(config).listen(config.port)

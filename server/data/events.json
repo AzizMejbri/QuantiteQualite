@@ -1,0 +1,262 @@
+{
+  "2006-2016": [
+    {
+      "id": "evt-2007-iphone",
+      "title": "Le smartphone entre dans nos poches",
+      "description": "En 2007, le premier iPhone combine téléphone, musique et navigation web dans un appareil à écran tactile.",
+      "era": "2006-2016",
+      "isGood": true,
+      "year": 2007,
+      "narration": [
+        "En 2007, un téléphone à écran tactile réunit musique, appels et navigation web.",
+        "Cette nouvelle forme d'ordinateur de poche transforme les usages numériques."
+      ],
+      "spriteKey": "iphone-2007",
+      "isProjected": false
+    },
+    {
+      "id": "evt-2008-crisis",
+      "title": "La crise financière mondiale",
+      "description": "La crise de 2008 provoque faillites, pertes d'emplois et une récession qui touche de nombreux pays.",
+      "era": "2006-2016",
+      "isGood": false,
+      "year": 2008,
+      "narration": [
+        "En 2008, l'effondrement de grands acteurs financiers déclenche une crise mondiale.",
+        "Des millions de personnes subissent ses effets sur l'emploi et le logement."
+      ],
+      "spriteKey": "financial-crisis-2008",
+      "isProjected": false
+    },
+    {
+      "id": "evt-2010-deepwater",
+      "title": "La marée noire de Deepwater Horizon",
+      "description": "L'explosion de la plateforme Deepwater Horizon en 2010 entraîne une vaste marée noire dans le golfe du Mexique.",
+      "era": "2006-2016",
+      "isGood": false,
+      "year": 2010,
+      "narration": [
+        "En avril 2010, une explosion détruit la plateforme Deepwater Horizon.",
+        "Le pétrole s'écoule dans le golfe du Mexique pendant plusieurs mois."
+      ],
+      "spriteKey": "deepwater-horizon-2010",
+      "isProjected": false
+    },
+    {
+      "id": "evt-2012-curiosity",
+      "title": "Curiosity explore Mars",
+      "description": "Le rover Curiosity se pose sur Mars en 2012 et commence à étudier le climat et la géologie de la planète.",
+      "era": "2006-2016",
+      "isGood": true,
+      "year": 2012,
+      "narration": [
+        "En 2012, le rover Curiosity atterrit dans le cratère Gale, sur Mars.",
+        "Il y cherche des indices sur les conditions anciennes de la planète."
+      ],
+      "spriteKey": "curiosity-mars-2012",
+      "isProjected": false
+    },
+    {
+      "id": "evt-2015-paris-agreement",
+      "title": "L'Accord de Paris sur le climat",
+      "description": "Adopté en 2015, l'Accord de Paris engage presque tous les pays à agir contre le changement climatique.",
+      "era": "2006-2016",
+      "isGood": true,
+      "year": 2015,
+      "narration": [
+        "En 2015, presque tous les pays adoptent un accord climatique commun.",
+        "Ils s'engagent à limiter le réchauffement et à revoir leurs efforts."
+      ],
+      "spriteKey": "paris-agreement-2015",
+      "isProjected": false
+    }
+  ],
+  "2016-2026": [
+    {
+      "id": "evt-2018-gdpr",
+      "title": "Le RGPD entre en application",
+      "description": "Le règlement européen sur la protection des données entre en application en 2018 et renforce les droits des personnes.",
+      "era": "2016-2026",
+      "isGood": true,
+      "year": 2018,
+      "narration": [
+        "En 2018, le RGPD entre en application dans l'Union européenne.",
+        "Il renforce les droits des personnes sur leurs données personnelles."
+      ],
+      "spriteKey": "gdpr-2018",
+      "isProjected": false
+    },
+    {
+      "id": "evt-2018-cambridge-analytica",
+      "title": "Le scandale Cambridge Analytica",
+      "description": "En 2018, l'utilisation de données Facebook à des fins de ciblage politique suscite un débat mondial sur la vie privée.",
+      "era": "2016-2026",
+      "isGood": false,
+      "year": 2018,
+      "narration": [
+        "En 2018, l'utilisation de données Facebook à des fins politiques est révélée.",
+        "Le scandale relance le débat sur le consentement et la vie privée."
+      ],
+      "spriteKey": "cambridge-analytica-2018",
+      "isProjected": false
+    },
+    {
+      "id": "evt-2020-pandemic",
+      "title": "La pandémie de COVID-19",
+      "description": "La pandémie déclarée en 2020 bouleverse la vie quotidienne et met les systèmes de santé sous pression.",
+      "era": "2016-2026",
+      "isGood": false,
+      "year": 2020,
+      "narration": [
+        "En 2020, la pandémie bouleverse la vie quotidienne sur tous les continents.",
+        "Les communautés et les systèmes de santé font face à une épreuve majeure."
+      ],
+      "spriteKey": "covid-19-2020",
+      "isProjected": false
+    },
+    {
+      "id": "evt-2022-webb",
+      "title": "Le télescope James-Webb révèle ses images",
+      "description": "Les premières images scientifiques du télescope spatial James-Webb sont publiées en 2022.",
+      "era": "2016-2026",
+      "isGood": true,
+      "year": 2022,
+      "narration": [
+        "En 2022, le télescope James-Webb transmet ses premières images.",
+        "Elles donnent aux astronomes un nouvel aperçu de l'Univers lointain."
+      ],
+      "spriteKey": "james-webb-2022",
+      "isProjected": false
+    },
+    {
+      "id": "evt-2022-chatgpt",
+      "title": "L'IA générative s'invite au grand public",
+      "description": "ChatGPT est lancé publiquement en 2022 et accélère l'adoption des outils d'intelligence artificielle générative.",
+      "era": "2016-2026",
+      "isGood": true,
+      "year": 2022,
+      "narration": [
+        "En 2022, un assistant conversationnel d'IA devient accessible au public.",
+        "L'IA générative entre dans les débats et les usages du quotidien."
+      ],
+      "spriteKey": "generative-ai-2022",
+      "isProjected": false
+    }
+  ],
+  "2026-2036": [
+    {
+      "id": "evt-2028-provenance",
+      "title": "Un standard de provenance des médias",
+      "description": "Scénario simulé : des services adoptent des métadonnées communes pour aider à distinguer les médias synthétiques.",
+      "era": "2026-2036",
+      "isGood": true,
+      "year": 2028,
+      "narration": [
+        "Scénario simulé pour 2028 : des plateformes testent un standard de provenance.",
+        "Scénario simulé : ces repères pourraient aider à retracer l'origine d'une image ou d'un son."
+      ],
+      "spriteKey": "media-provenance-2028",
+      "isProjected": true
+    },
+    {
+      "id": "evt-2030-grid",
+      "title": "Des réseaux électriques interconnectés",
+      "description": "Scénario simulé : plusieurs régions renforcent leurs interconnexions pour partager davantage d'électricité bas-carbone.",
+      "era": "2026-2036",
+      "isGood": true,
+      "year": 2030,
+      "narration": [
+        "Scénario simulé pour 2030 : plusieurs régions relient mieux leurs réseaux.",
+        "Scénario simulé : le partage pourrait soutenir une production moins carbonée."
+      ],
+      "spriteKey": "interconnected-grid-2030",
+      "isProjected": true
+    },
+    {
+      "id": "evt-2032-heat",
+      "title": "Des villes adaptées aux fortes chaleurs",
+      "description": "Scénario simulé : des villes expérimentent des rues ombragées, des lieux frais accessibles et des alertes locales.",
+      "era": "2026-2036",
+      "isGood": true,
+      "year": 2032,
+      "narration": [
+        "Scénario simulé pour 2032 : des villes repensent leurs rues face aux fortes chaleurs.",
+        "Scénario simulé : ombre et lieux frais pourraient mieux protéger les habitants."
+      ],
+      "spriteKey": "heat-adaptation-2032",
+      "isProjected": true
+    },
+    {
+      "id": "evt-2035-ocean",
+      "title": "Une décennie de restauration des océans",
+      "description": "Scénario simulé : des programmes de restauration marine progressent, avec des résultats inégaux selon les régions.",
+      "era": "2026-2036",
+      "isGood": false,
+      "year": 2035,
+      "narration": [
+        "Scénario simulé pour 2035 : des projets restaurent des habitats marins.",
+        "Scénario simulé : les progrès restent inégaux et les écosystèmes demeurent fragiles."
+      ],
+      "spriteKey": "ocean-restoration-2035",
+      "isProjected": true
+    }
+  ],
+  "2036-2046": [
+    {
+      "id": "evt-2038-lunar",
+      "title": "Un laboratoire lunaire international",
+      "description": "Scénario simulé : plusieurs agences et partenaires construisent un laboratoire scientifique près du pôle sud lunaire.",
+      "era": "2036-2046",
+      "isGood": true,
+      "year": 2038,
+      "narration": [
+        "Scénario simulé pour 2038 : des partenaires installent un laboratoire lunaire.",
+        "Scénario simulé : les équipes y étudieraient la géologie et les ressources du satellite."
+      ],
+      "spriteKey": "lunar-lab-2038",
+      "isProjected": true
+    },
+    {
+      "id": "evt-2040-coastal",
+      "title": "Des protections côtières repensées",
+      "description": "Scénario simulé : des communautés côtières associent restauration des zones humides et protections adaptées aux risques locaux.",
+      "era": "2036-2046",
+      "isGood": true,
+      "year": 2040,
+      "narration": [
+        "Scénario simulé pour 2040 : des communautés combinent plusieurs protections côtières.",
+        "Scénario simulé : les solutions varient selon les risques et les choix locaux."
+      ],
+      "spriteKey": "coastal-resilience-2040",
+      "isProjected": true
+    },
+    {
+      "id": "evt-2043-compute",
+      "title": "L'informatique sobre devient prioritaire",
+      "description": "Scénario simulé : des organismes mesurent l'énergie et les ressources consommées par leurs services numériques.",
+      "era": "2036-2046",
+      "isGood": true,
+      "year": 2043,
+      "narration": [
+        "Scénario simulé pour 2043 : les services numériques publient leurs budgets de ressources.",
+        "Scénario simulé : cette transparence pourrait guider des choix informatiques plus sobres."
+      ],
+      "spriteKey": "sustainable-computing-2043",
+      "isProjected": true
+    },
+    {
+      "id": "evt-2046-memory",
+      "title": "Une archive commune de la mémoire numérique",
+      "description": "Scénario simulé : des institutions coopèrent pour préserver des archives numériques et documenter leurs lacunes.",
+      "era": "2036-2046",
+      "isGood": true,
+      "year": 2046,
+      "narration": [
+        "Scénario simulé pour 2046 : des institutions relient leurs archives numériques.",
+        "Scénario simulé : leur coopération préserve des traces et signale les souvenirs manquants."
+      ],
+      "spriteKey": "digital-memory-2046",
+      "isProjected": true
+    }
+  ]
+}
