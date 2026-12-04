@@ -1,38 +1,74 @@
 import { randomUUID } from 'node:crypto'
-import { createServer } from 'node:http'
+import { createServer, type RequestListener, type Server } from 'node:http'
+import { pathToFileURL } from 'node:url'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
-import { getServerEnv } from '../env.js'
+import { getServerEnv, type ServerEnv } from '../env.js'
 import { createGameServer } from './game-server.js'
 
 const PATH = '/mcp'
-const MCP_PORT = Number(process.env.MCP_PORT ?? 8787)
+const DEFAULT_MCP_PORT = 8787
 
-async function main(): Promise<void> {
-  const config = getServerEnv()
-  const server = createGameServer(config)
-  const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: () => randomUUID(),
-  })
-  await server.connect(transport)
+type McpTransport = Pick<StreamableHTTPServerTransport, 'handleRequest'>
+type McpHttpServerFactory = (listener: RequestListener) => Server
 
-  const httpServer = createServer((req, res) => {
-    if (req.url !== PATH) {
-      res.writeHead(404).end()
+export interface StartMcpServerOptions {
+  port?: number
+  config?: ServerEnv
+  transportFactory?: () => StreamableHTTPServerTransport
+  httpServerFactory?: McpHttpServerFactory
+}
+
+/**
+ * Routes MCP HTTP traffic to the streamable transport and answers every other
+ * path with a bare 404.
+ */
+export function createMcpRequestListener(
+  transport: McpTransport,
+): RequestListener {
+  return (request, response) => {
+    if (request.url !== PATH) {
+      response.writeHead(404).end()
       return
     }
 
-    transport.handleRequest(req, res).catch((error: unknown) => {
+    transport.handleRequest(request, response).catch((error: unknown) => {
       console.error('MCP request failed', error)
-      if (!res.headersSent) {
-        res.writeHead(500).end()
+      if (!response.headersSent) {
+        response.writeHead(500).end()
       }
     })
-  })
-
-  httpServer.listen(MCP_PORT)
+  }
 }
 
-main().catch((error: unknown) => {
+export async function startMcpServer({
+  port = Number(process.env.MCP_PORT ?? DEFAULT_MCP_PORT),
+  config = getServerEnv(),
+  transportFactory = () =>
+    new StreamableHTTPServerTransport({
+      sessionIdGenerator: () => randomUUID(),
+    }),
+  httpServerFactory = createServer,
+}: StartMcpServerOptions = {}): Promise<Server> {
+  const server = createGameServer(config)
+  const transport = transportFactory()
+  await server.connect(transport)
+
+  const httpServer = httpServerFactory(createMcpRequestListener(transport))
+  httpServer.listen(port)
+  return httpServer
+}
+
+export async function main(options: StartMcpServerOptions = {}): Promise<Server> {
+  return startMcpServer(options)
+}
+
+export function reportStartupFailure(error: unknown): void {
   console.error('MCP server failed to start', error)
   process.exitCode = 1
-})
+}
+
+const invokedPath = process.argv[1]
+
+if (invokedPath && import.meta.url === pathToFileURL(invokedPath).href) {
+  main().catch(reportStartupFailure)
+}

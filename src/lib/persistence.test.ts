@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { describe, expect, it } from 'vitest'
+import { createFakeClient as createClient, FakeQuery } from '../../test/fakeSupabase'
 import {
   fetchGameProgress,
   fetchProfile,
@@ -27,59 +27,6 @@ const progress: GameProgress = {
   wager_wins: 0,
   wager_attempts: 0,
   updated_at: '2026-12-04T00:00:00Z',
-}
-
-interface QueryResult {
-  data: unknown
-  error: { message: string } | null
-}
-
-class FakeQuery {
-  private index = 0
-
-  constructor(private readonly responses: QueryResult[]) {}
-
-  readonly select = vi.fn((..._args: unknown[]) => this)
-  readonly eq = vi.fn((_column: string, _value: unknown) => this)
-  readonly update = vi.fn((_values: Record<string, unknown>) => this)
-  readonly insert = vi.fn((_values: Record<string, unknown>) => this)
-  readonly upsert = vi.fn(
-    (_values: Record<string, unknown>, _options: Record<string, unknown>) =>
-      this,
-  )
-  readonly maybeSingle = vi.fn(async () => this.next())
-  readonly single = vi.fn(async () => this.next())
-
-  private next(): QueryResult {
-    const response = this.responses[this.index] ?? {
-      data: null,
-      error: null,
-    }
-    this.index += 1
-    return response
-  }
-}
-
-function createClient(
-  responses: Record<string, QueryResult[]> = {},
-): { client: SupabaseClient; from: ReturnType<typeof vi.fn> } {
-  const queries = new Map<string, FakeQuery>()
-  const from = vi.fn((table: string) => {
-    const existing = queries.get(table)
-
-    if (existing) {
-      return existing
-    }
-
-    const query = new FakeQuery(responses[table] ?? [])
-    queries.set(table, query)
-    return query
-  })
-
-  return {
-    client: { from } as unknown as SupabaseClient,
-    from,
-  }
 }
 
 describe('fetchProfile', () => {
