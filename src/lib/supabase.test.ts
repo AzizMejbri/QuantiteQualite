@@ -7,7 +7,7 @@ describe('supabase client', () => {
 
   it('creates a client from the environment', async () => {
     vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co')
-    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test')
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'sb_publishable_test')
 
     const { supabase } = await import('./supabase')
 

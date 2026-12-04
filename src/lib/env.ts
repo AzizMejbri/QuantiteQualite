@@ -9,13 +9,13 @@ export type SupabaseEnv = z.infer<typeof supabaseEnvSchema>
 
 type SupabaseEnvSource = Pick<
   ImportMetaEnv,
-  'VITE_SUPABASE_URL' | 'VITE_SUPABASE_PUBLISHABLE_KEY'
+  'VITE_SUPABASE_URL' | 'VITE_SUPABASE_ANON_KEY'
 >
 
 export function getSupabaseEnv(env: SupabaseEnvSource): SupabaseEnv {
   const result = supabaseEnvSchema.safeParse({
     url: env.VITE_SUPABASE_URL,
-    key: env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    key: env.VITE_SUPABASE_ANON_KEY,
   })
 
   if (!result.success) {
