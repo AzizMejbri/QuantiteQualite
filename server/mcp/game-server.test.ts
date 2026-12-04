@@ -1,6 +1,6 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import type { SupabaseClient, User } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameProgress, Profile } from '../../src/types/index.js'
 import type { ServerEnv } from '../env.js'
@@ -16,61 +16,14 @@ const DUMMY_CONFIG: ServerEnv = {
   supabaseAnonKey: 'anon-key',
 }
 
-// ponytail: mirrors the FakeQuery/createClient fixture in
-// src/lib/persistence.test.ts. Extract a shared test helper if a third
-// test file needs the same Supabase query double.
-interface QueryResult {
-  data: unknown
-  error: { message: string } | null
-}
+import {
+  createFakeClient as buildFakeClient,
+  FakeQuery,
+  type QueryResult,
+} from '../../test/fakeSupabase.js'
 
-class FakeQuery {
-  private index = 0
-
-  constructor(private readonly responses: QueryResult[]) {}
-
-  readonly select = vi.fn((..._args: unknown[]) => this)
-  readonly eq = vi.fn((_column: string, _value: unknown) => this)
-  readonly update = vi.fn((_values: Record<string, unknown>) => this)
-  readonly insert = vi.fn((_values: Record<string, unknown>) => this)
-  readonly upsert = vi.fn(
-    (_values: Record<string, unknown>, _options: Record<string, unknown>) => this,
-  )
-  readonly maybeSingle = vi.fn(async () => this.next())
-  readonly single = vi.fn(async () => this.next())
-
-  private next(): QueryResult {
-    const response = this.responses[this.index] ?? { data: null, error: null }
-    this.index += 1
-    return response
-  }
-}
-
-function createFakeClient(
-  responses: Record<string, QueryResult[]> = {},
-  validToken = VALID_TOKEN,
-): { client: SupabaseClient; from: ReturnType<typeof vi.fn> } {
-  const queries = new Map<string, FakeQuery>()
-  const from = vi.fn((table: string) => {
-    const existing = queries.get(table)
-    if (existing) return existing
-    const query = new FakeQuery(responses[table] ?? [])
-    queries.set(table, query)
-    return query
-  })
-
-  const getUser = vi.fn(async (token?: string) => {
-    if (token !== validToken) {
-      return { data: { user: null }, error: { message: 'invalid token' } }
-    }
-    return { data: { user: { id: USER_ID } as User }, error: null }
-  })
-
-  return {
-    client: { from, auth: { getUser } } as unknown as SupabaseClient,
-    from,
-  }
-}
+const createFakeClient = (responses: Record<string, QueryResult[]> = {}) =>
+  buildFakeClient(responses, { validToken: VALID_TOKEN, userId: USER_ID })
 
 const profile: Profile = {
   id: USER_ID,
@@ -92,6 +45,28 @@ function progressWith(overrides: Partial<GameProgress> = {}): GameProgress {
     updated_at: '2026-12-04T00:00:00Z',
     ...overrides,
   }
+}
+
+
+function expectSavedProgress(
+  query: FakeQuery,
+  overrides: Partial<GameProgress> = {},
+): void {
+  const progress = progressWith(overrides)
+
+  expect(query.upsert).toHaveBeenCalledWith(
+    {
+      user_id: progress.user_id,
+      current_era: progress.current_era,
+      puzzle_solved: progress.puzzle_solved,
+      unlocked_eras: progress.unlocked_eras,
+      completed: progress.completed,
+      chips: progress.chips,
+      wager_wins: progress.wager_wins,
+      wager_attempts: progress.wager_attempts,
+    },
+    { onConflict: 'user_id' },
+  )
 }
 
 async function connectClient(clientFactory: (token: string) => SupabaseClient) {
@@ -204,20 +179,11 @@ describe('solve_portal_puzzle', () => {
     })
 
     expect(parseResult(result)).toEqual(saved)
-    const query = from.mock.results[0].value as FakeQuery
-    expect(query.upsert).toHaveBeenCalledWith(
-      {
-        user_id: USER_ID,
-        current_era: 'museum',
-        puzzle_solved: true,
-        unlocked_eras: ['2006-2016', '2016-2026'],
-        completed: false,
-        chips: 100,
-        wager_wins: 0,
-        wager_attempts: 0,
-      },
-      { onConflict: 'user_id' },
-    )
+    expectSavedProgress(from.mock.results[0].value as FakeQuery, {
+      current_era: 'museum',
+      puzzle_solved: true,
+      unlocked_eras: ['2006-2016', '2016-2026'],
+    })
   })
 })
 
@@ -288,20 +254,11 @@ describe('open_portal', () => {
     })
 
     expect(parseResult(result)).toEqual(saved)
-    const query = from.mock.results[0].value as FakeQuery
-    expect(query.upsert).toHaveBeenCalledWith(
-      {
-        user_id: USER_ID,
-        current_era: '2006-2016',
-        puzzle_solved: true,
-        unlocked_eras: ['2006-2016'],
-        completed: false,
-        chips: 100,
-        wager_wins: 0,
-        wager_attempts: 0,
-      },
-      { onConflict: 'user_id' },
-    )
+    expectSavedProgress(from.mock.results[0].value as FakeQuery, {
+      current_era: '2006-2016',
+      puzzle_solved: true,
+      unlocked_eras: ['2006-2016'],
+    })
   })
 
   it('re-targets the era the player is already standing in', async () => {

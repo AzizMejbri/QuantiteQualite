@@ -1,34 +1,10 @@
 import { z } from 'zod'
 import { ERAS, type Era } from '../../src/lib/era.js'
-
-const ERA_YEAR_RANGES: Record<Era, readonly [number, number]> = {
-  '2006-2016': [2006, 2016],
-  '2016-2026': [2016, 2026],
-  '2026-2036': [2026, 2036],
-  '2036-2046': [2036, 2046],
-}
-
-const PROJECTED_ERAS = new Set<Era>(['2026-2036', '2036-2046'])
-
-const httpUrlSchema = z
-  .url()
-  .refine((value) => /^https?:\/\//i.test(value), 'Image URL must be http(s).')
-
-export const historicalEventSchema = z
-  .object({
-    id: z.string().min(1),
-    title: z.string().min(1),
-    description: z.string().min(1),
-    era: z.enum(ERAS),
-    isGood: z.boolean(),
-    year: z.number().int().min(2006).max(2046),
-    narration: z.array(z.string().min(1).max(140)).min(2).max(4),
-    spriteKey: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-    imageUrl: httpUrlSchema.nullable(),
-    isProjected: z.boolean(),
-  })
-  .strict()
-  .superRefine(validateHistoricalEvent)
+import {
+  historicalEventSchema,
+  historicalEventsResponseSchema,
+  type HistoricalEventPayload,
+} from '../../src/lib/historical-event-schema.js'
 
 const gameEventRowSchema = z
   .object({
@@ -46,25 +22,7 @@ const gameEventRowSchema = z
   })
   .strict()
 
-const gameEventResponseSchema = z
-  .object({
-    era: z.enum(ERAS),
-    events: z.array(historicalEventSchema).min(4).max(6),
-  })
-  .strict()
-  .superRefine((response, context) => {
-    response.events.forEach((event, index) => {
-      if (event.era !== response.era) {
-        context.addIssue({
-          code: 'custom',
-          path: ['events', index, 'era'],
-          message: `Event era must match ${response.era}.`,
-        })
-      }
-    })
-  })
-
-export type HistoricalEvent = z.infer<typeof historicalEventSchema>
+export type HistoricalEvent = HistoricalEventPayload
 
 export class GameEventDataError extends Error {
   constructor() {
@@ -80,7 +38,7 @@ export function parseGameEventRows(era: Era, rows: unknown): HistoricalEvent[] {
     throw new GameEventDataError()
   }
 
-  const response = gameEventResponseSchema.safeParse({
+  const response = historicalEventsResponseSchema.safeParse({
     era,
     events: parsedRows.data.map(toHistoricalEvent),
   })
@@ -128,32 +86,5 @@ function toHistoricalEvent(
     spriteKey: row.sprite_key,
     imageUrl: pickImageUrl(row.entry?.image, row.image_url),
     isProjected: row.is_projected,
-  }
-}
-
-function validateHistoricalEvent(
-  event: Omit<HistoricalEvent, 'isGood' | 'year' | 'era'> & {
-    era: Era
-    year: number
-    isGood: boolean
-  },
-  context: z.RefinementCtx,
-): void {
-  const [startYear, endYear] = ERA_YEAR_RANGES[event.era]
-
-  if (event.year < startYear || event.year > endYear) {
-    context.addIssue({
-      code: 'custom',
-      path: ['year'],
-      message: `Event year must fall within ${event.era}.`,
-    })
-  }
-
-  if (event.isProjected !== PROJECTED_ERAS.has(event.era)) {
-    context.addIssue({
-      code: 'custom',
-      path: ['isProjected'],
-      message: `Projection status does not match ${event.era}.`,
-    })
   }
 }
