@@ -1,0 +1,2 @@
+export const DISPLAY_NAME_MAX_LENGTH = 50
+export const PASSWORD_MIN_LENGTH = 6
