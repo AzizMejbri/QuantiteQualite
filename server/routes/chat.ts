@@ -19,7 +19,7 @@ import type { ServerEnv } from '../env.js'
 import { createUserScopedClient, type SupabaseClientFactory } from '../supabase.js'
 
 const EVENT_COLUMNS =
-  'id,title,description,era,is_good,year,narration,sprite_key,is_projected'
+  'id,title,description,era,is_good,year,narration,sprite_key,is_projected,image_url,entry:entries(image)'
 const MAX_CHAT_MESSAGES = 11
 const MAX_USER_QUESTIONS = 5
 const MAX_MESSAGE_LENGTH = 1200

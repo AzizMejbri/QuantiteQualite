@@ -16,6 +16,8 @@ const gameEventRowSchema = z
     year: z.number().int(),
     narration: z.array(z.string()),
     sprite_key: z.string(),
+    image_url: z.string().nullable(),
+    entry: z.object({ image: z.string().nullable() }).strict().nullable(),
     is_projected: z.boolean(),
   })
   .strict()
@@ -66,6 +68,10 @@ export function parseGameEventRow(era: Era, row: unknown): HistoricalEvent {
   return event.data
 }
 
+function pickImageUrl(...candidates: Array<string | null | undefined>) {
+  return candidates.find((value) => value && /^https?:\/\//i.test(value)) ?? null
+}
+
 function toHistoricalEvent(
   row: z.infer<typeof gameEventRowSchema>,
 ): HistoricalEvent {
@@ -78,6 +84,7 @@ function toHistoricalEvent(
     year: row.year,
     narration: row.narration,
     spriteKey: row.sprite_key,
+    imageUrl: pickImageUrl(row.entry?.image, row.image_url),
     isProjected: row.is_projected,
   }
 }

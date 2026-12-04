@@ -58,6 +58,7 @@ function makeEraEvents(
       `Récit ${index + 1}, deuxième ligne.`,
     ],
     spriteKey: index === 0 ? 'social-network' : `souvenir-${index + 1}`,
+    imageUrl: null,
     isProjected,
   }))
 }

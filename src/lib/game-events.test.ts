@@ -18,6 +18,7 @@ function makeEvents(era: Era = '2006-2016'): HistoricalEvent[] {
     year: firstYear + index,
     narration: [`Line ${index} one`, `Line ${index} two`],
     spriteKey: `event-${index}`,
+    imageUrl: null,
     isProjected,
   }))
 }

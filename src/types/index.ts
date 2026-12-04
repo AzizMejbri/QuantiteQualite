@@ -11,6 +11,7 @@ export interface HistoricalEvent {
   year: number
   narration: string[]
   spriteKey: string
+  imageUrl: string | null
   isProjected: boolean
 }
 

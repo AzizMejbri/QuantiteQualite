@@ -10,6 +10,10 @@ const ERA_YEAR_RANGES: Record<Era, readonly [number, number]> = {
 
 const PROJECTED_ERAS = new Set<Era>(['2026-2036', '2036-2046'])
 
+const httpUrlSchema = z
+  .url()
+  .refine((value) => /^https?:\/\//i.test(value), 'Image URL must be http(s).')
+
 export const historicalEventSchema = z
   .object({
     id: z.string().min(1),
@@ -20,6 +24,7 @@ export const historicalEventSchema = z
     year: z.number().int().min(2006).max(2046),
     narration: z.array(z.string().min(1).max(140)).min(2).max(4),
     spriteKey: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    imageUrl: httpUrlSchema.nullable(),
     isProjected: z.boolean(),
   })
   .strict()

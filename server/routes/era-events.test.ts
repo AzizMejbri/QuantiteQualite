@@ -15,7 +15,7 @@ const config: ServerEnv = {
 }
 
 const columns =
-  'id,title,description,era,is_good,year,narration,sprite_key,is_projected'
+  'id,title,description,era,is_good,year,narration,sprite_key,is_projected,image_url,entry:entries(image)'
 
 interface QueryResult {
   data: unknown
@@ -53,6 +53,8 @@ function createRows() {
     year: 2006 + index,
     narration: ['First short line.', 'Second short line.'],
     sprite_key: 'sample-event',
+    image_url: null,
+    entry: null,
     is_projected: false,
   }))
 }
@@ -113,6 +115,7 @@ describe('GET /api/eras/:era/events', () => {
           isGood: true,
           isProjected: false,
           spriteKey: 'sample-event',
+          imageUrl: null,
         }),
       ]),
     })
