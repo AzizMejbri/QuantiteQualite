@@ -1,0 +1,58 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--px) * 4);
+  background: rgba(26, 28, 44, 0.88);
+  overflow: auto;
+}
+
+.dialog {
+  width: min(100%, 560px);
+  max-height: calc(100vh - calc(var(--px) * 8));
+  padding: calc(var(--px) * 5);
+  border: var(--px) solid var(--primary-neon);
+  background: var(--panel);
+  box-shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 #05060d;
+  color: var(--text);
+  overflow: auto;
+  animation: modal-in 160ms steps(3);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: calc(var(--px) * 4);
+}
+
+.title {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.body {
+  display: grid;
+  gap: calc(var(--px) * 4);
+  margin-top: calc(var(--px) * 4);
+}
+
+@keyframes modal-in {
+  from {
+    transform: translateY(calc(var(--px) * 4));
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (max-width: 560px) {
+  .dialog {
+    padding: calc(var(--px) * 3);
+  }
+}

@@ -1,9 +1,13 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { toUserMessage } from '../lib/errors'
+import { PixelButton } from './pixel/PixelButton'
+import styles from './SignOutButton.module.css'
 
 export function SignOutButton() {
   const { signOut } = useAuth()
+  const navigate = useNavigate()
   const [isSigningOut, setIsSigningOut] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -13,6 +17,7 @@ export function SignOutButton() {
 
     try {
       await signOut()
+      navigate('/', { replace: true })
     } catch (signOutError) {
       setError(toUserMessage(signOutError))
     } finally {
@@ -21,17 +26,17 @@ export function SignOutButton() {
   }
 
   return (
-    <div className="sign-out">
-      <button
-        className="button button-ghost"
-        type="button"
+    <div className={styles.wrapper}>
+      <PixelButton
         onClick={handleClick}
         disabled={isSigningOut}
+        size="small"
+        variant="ghost"
       >
         {isSigningOut ? 'Déconnexion…' : 'Se déconnecter'}
-      </button>
+      </PixelButton>
       {error ? (
-        <p className="form-error" role="alert">
+        <p className={styles.error} role="alert">
           {error}
         </p>
       ) : null}

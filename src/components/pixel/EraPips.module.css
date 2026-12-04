@@ -1,0 +1,43 @@
+.pips {
+  display: flex;
+  gap: calc(var(--px) * 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pip {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: var(--px) solid var(--bg-mid);
+  background: var(--bg-dark);
+}
+
+.pip span {
+  width: 8px;
+  height: 8px;
+  background: transparent;
+}
+
+.finished {
+  border-color: var(--warn);
+}
+
+.finished span {
+  background: var(--warn);
+}
+
+.target {
+  border-color: var(--primary-neon);
+}
+
+.target span {
+  background: var(--primary-neon);
+  animation: pixel-pulse 1.2s steps(2) infinite;
+}
+
+.locked span {
+  background: var(--bg-mid);
+}

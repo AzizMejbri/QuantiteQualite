@@ -1,29 +1,54 @@
 import { Link, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
+import { PixelLink } from './pixel/PixelLink'
+import { PortalMark } from './PortalMark'
 import { SignOutButton } from './SignOutButton'
+import styles from './Layout.module.css'
 
 export function Layout() {
   const { status } = useAuth()
 
   return (
-    <div className="app-shell">
-      <header className="app-header">
-        <div>
-          <p className="app-kicker">Nuit de l'Info 2026 · TPS Challenge</p>
-          <h1>The Shattered Portal</h1>
-        </div>
+    <div className={styles.shell}>
+      <header className={styles.header}>
+        <Link className={styles.brand} to="/" aria-label="The Shattered Portal, accueil">
+          <span className={styles.mark}>
+            <PortalMark />
+          </span>
+          <span>
+            <h1 className={styles.title}>The Shattered Portal</h1>
+            <span className={styles.subtitle}>Musée des ères fracturées</span>
+          </span>
+        </Link>
+
         {status === 'authenticated' ? (
-          <nav className="app-nav" aria-label="Navigation du joueur">
-            <Link className="nav-link" to="/museum">
+          <nav className={styles.nav} aria-label="Navigation du joueur">
+            <PixelLink size="small" to="/" variant="ghost">
+              Titre
+            </PixelLink>
+            <PixelLink size="small" to="/museum" variant="ghost">
               Musée
-            </Link>
+            </PixelLink>
             <SignOutButton />
           </nav>
-        ) : null}
+        ) : (
+          <nav className={styles.nav} aria-label="Navigation">
+            <PixelLink size="small" to="/login" variant="ghost">
+              Connexion
+            </PixelLink>
+          </nav>
+        )}
       </header>
-      <main className="app-main">
+
+      <main className={styles.main}>
         <Outlet />
       </main>
+
+      <footer className={styles.footer}>
+        <span>TPS Challenge · Nuit de l'Info 2026</span>
+        <span className={styles.separator} aria-hidden="true" />
+        <span>Quatre ères, un seul portail.</span>
+      </footer>
     </div>
   )
 }
