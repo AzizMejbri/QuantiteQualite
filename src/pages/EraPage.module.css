@@ -82,31 +82,13 @@
 }
 
 .illustration {
-  display: grid;
-  grid-template-columns: repeat(3, 16px);
-  grid-template-rows: repeat(3, 16px);
-  gap: var(--px);
-  width: 64px;
-  height: 64px;
+  width: 96px;
+  height: 96px;
   box-sizing: border-box;
-  padding: calc(var(--px) * 3);
+  padding: calc(var(--px) * 2);
   border: var(--px) solid var(--bg-mid);
   background: var(--bg-dark);
   image-rendering: pixelated;
-}
-
-.illustration span {
-  background: var(--bg-mid);
-}
-
-.illustration span:nth-child(2),
-.illustration span:nth-child(4),
-.illustration span:nth-child(9) {
-  background: var(--era-accent, var(--primary-neon));
-}
-
-.illustration span:nth-child(6) {
-  background: var(--text-muted);
 }
 
 .eventBadges {

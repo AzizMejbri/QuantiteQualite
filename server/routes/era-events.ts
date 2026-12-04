@@ -2,6 +2,7 @@ import { Router, type ErrorRequestHandler } from 'express'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isEra, type Era } from '../../src/lib/era.js'
 import { parseGameEventRows } from '../data/game-events.schema.js'
+import { getAuthenticatedClient } from '../auth.js'
 import type { ServerEnv } from '../env.js'
 import { createUserScopedClient, type SupabaseClientFactory } from '../supabase.js'
 
@@ -34,15 +35,12 @@ async function handleEraEvents(
     return
   }
 
-  const token = getBearerToken(request.get('authorization'))
-  if (!token) {
-    sendError(response, 401, 'unauthorized', 'A valid bearer token is required.')
-    return
-  }
-
   try {
-    const client = clientFactory(token)
-    if (!(await hasAuthenticatedUser(client, token))) {
+    const client = await getAuthenticatedClient(
+      request.get('authorization'),
+      clientFactory,
+    )
+    if (!client) {
       sendError(response, 401, 'unauthorized', 'A valid bearer token is required.')
       return
     }
@@ -56,19 +54,6 @@ async function handleEraEvents(
 
 function getEra(value: string | string[] | undefined): Era | null {
   return typeof value === 'string' && isEra(value) ? value : null
-}
-
-function getBearerToken(header: string | undefined): string | null {
-  const match = /^Bearer ([^\s]+)$/i.exec(header ?? '')
-  return match?.[1] ?? null
-}
-
-async function hasAuthenticatedUser(
-  client: SupabaseClient,
-  token: string,
-): Promise<boolean> {
-  const { data, error } = await client.auth.getUser(token)
-  return !error && data.user !== null
 }
 
 async function fetchEraEvents(

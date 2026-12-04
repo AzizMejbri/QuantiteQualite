@@ -54,7 +54,7 @@ function makeEraEvents(
       `Récit ${index + 1}, première ligne.`,
       `Récit ${index + 1}, deuxième ligne.`,
     ],
-    spriteKey: `souvenir-${index + 1}`,
+    spriteKey: index === 0 ? 'social-network' : `souvenir-${index + 1}`,
     isProjected,
   }))
 }
@@ -816,6 +816,9 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', { level: 3, name: 'Souvenir 1' }),
     ).toBeTruthy()
+    expect(
+      screen.getByRole('img', { name: 'Souvenir 1' }).querySelectorAll('rect'),
+    ).not.toHaveLength(0)
     expect(fetcher.mock.calls[0][1]?.headers).toEqual({
       Accept: 'application/json',
       Authorization: 'Bearer fake-access-token',
