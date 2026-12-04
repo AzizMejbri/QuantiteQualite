@@ -2,8 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { LoadingPanel } from '../components/LoadingPanel'
+import { PortalMark } from '../components/PortalMark'
 import { AuthenticationError } from '../lib/auth'
 import { PASSWORD_MIN_LENGTH } from '../lib/constants'
+import { ERAS } from '../lib/era'
 import { toUserMessage } from '../lib/errors'
 import { readLoginRedirect } from '../lib/navigation'
 
@@ -124,86 +126,155 @@ export function LoginPage() {
   const isSignUp = mode === 'signup'
 
   return (
-    <section className="panel" aria-labelledby="login-title">
-      <p className="app-kicker">{isSignUp ? 'Nouveau visiteur' : 'Accès visiteur'}</p>
-      <h2 id="login-title">{isSignUp ? 'Créer un compte' : 'Connexion'}</h2>
-      <p className="panel-copy">
-        {isSignUp
-          ? 'Choisissez un nom de joueur. Un email de confirmation vous sera envoyé.'
-          : 'Reprenez votre progression là où le portail vous a laissé.'}
-      </p>
-      <form className="form" onSubmit={handleSubmit}>
-        {isSignUp ? (
+    <section className="auth-stage" aria-labelledby="login-title">
+      <aside className="auth-lore">
+        <p className="eyebrow">
+          <span className="eyebrow-dot" aria-hidden="true" />
+          Nuit de l'Info 2026 · TPS Challenge
+        </p>
+        <p className="lore-title">
+          Le temps
+          <br />
+          <span>se fissure.</span>
+        </p>
+        <p className="lore-copy">
+          Quatre ères. Un portail brisé. Rejoignez le musée et recomposez les
+          souvenirs qui relient 2006 à 2046.
+        </p>
+        <div className="lore-eras" aria-hidden="true">
+          {ERAS.map((era, index) => (
+            <span className="lore-era" key={era}>
+              <span className="lore-era-index">
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              <span className="lore-era-years">{era}</span>
+            </span>
+          ))}
+        </div>
+        <div className="portal-orb" aria-hidden="true">
+          <span className="orb-halo" />
+          <span className="orb-ring" />
+          <span className="orb-ring orb-ring--inner" />
+          <span className="orb-core" />
+        </div>
+      </aside>
+
+      <div className="auth-card">
+        <div className="auth-card-head">
+          <span className="auth-card-mark">
+            <PortalMark />
+          </span>
+          <p className="eyebrow">
+            {isSignUp ? 'Nouveau visiteur' : 'Accès visiteur'}
+          </p>
+        </div>
+        <h2 id="login-title">{isSignUp ? 'Créer un compte' : 'Connexion'}</h2>
+        <p className="auth-card-copy">
+          {isSignUp
+            ? 'Choisissez un nom de joueur. Votre progression sera liée à votre compte.'
+            : 'Reprenez votre progression là où le portail vous a laissé.'}
+        </p>
+
+        <form className="form" onSubmit={handleSubmit}>
+          {isSignUp ? (
+            <label className="field">
+              <span>Nom de joueur</span>
+              <input
+                name="displayName"
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+                autoComplete="nickname"
+                maxLength={50}
+                placeholder="Votre nom dans les chroniques"
+                required
+              />
+            </label>
+          ) : null}
           <label className="field">
-            <span>Nom de joueur</span>
+            <span>Email</span>
             <input
-              name="displayName"
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-              autoComplete="nickname"
-              maxLength={50}
+              type="email"
+              name="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              autoComplete="email"
+              placeholder="vous@exemple.fr"
+              autoFocus
               required
             />
           </label>
-        ) : null}
-        <label className="field">
-          <span>Email</span>
-          <input
-            type="email"
-            name="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            autoComplete="email"
-            required
-          />
-        </label>
-        <label className="field">
-          <span>Mot de passe</span>
-          <input
-            type="password"
-            name="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete={isSignUp ? 'new-password' : 'current-password'}
-            minLength={PASSWORD_MIN_LENGTH}
-            required
-          />
-        </label>
-        {error ? (
-          <p className="form-error" role="alert">
-            {error}
+          <label className="field">
+            <span>Mot de passe</span>
+            <input
+              type="password"
+              name="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete={isSignUp ? 'new-password' : 'current-password'}
+              minLength={PASSWORD_MIN_LENGTH}
+              placeholder="••••••••"
+              aria-describedby="password-hint"
+              required
+            />
+          </label>
+          <p className="field-hint" id="password-hint">
+            {PASSWORD_MIN_LENGTH} caractères minimum.
           </p>
-        ) : null}
-        {notice ? (
-          <p className="form-notice" role="status">
-            {notice}
-          </p>
-        ) : null}
-        {needsConfirmation ? (
+
+          {error ? (
+            <p className="form-message form-message--error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {notice ? (
+            <p className="form-message form-message--notice" role="status">
+              {notice}
+            </p>
+          ) : null}
+          {needsConfirmation ? (
+            <button
+              className="link-button"
+              type="button"
+              onClick={handleResend}
+              disabled={isSubmitting || isResending}
+            >
+              {isResending
+                ? 'Envoi…'
+                : "Renvoyer l'email de confirmation"}
+            </button>
+          ) : null}
+
           <button
-            className="link-button"
-            type="button"
-            onClick={handleResend}
-            disabled={isSubmitting || isResending}
+            className="button button-primary button-wide"
+            type="submit"
+            disabled={isSubmitting}
           >
-            {isResending
-              ? 'Envoi…'
-              : "Renvoyer l'email de confirmation"}
+            <span>
+              {isSubmitting
+                ? 'Patientez…'
+                : isSignUp
+                  ? 'Créer le compte'
+                  : 'Se connecter'}
+            </span>
+            <span className="button-arrow" aria-hidden="true">
+              →
+            </span>
           </button>
-        ) : null}
-        <button className="button" type="submit" disabled={isSubmitting}>
-          {isSubmitting
-            ? 'Patientez…'
-            : isSignUp
-              ? 'Créer le compte'
-              : 'Se connecter'}
-        </button>
-      </form>
-      <button className="link-button" type="button" onClick={switchMode}>
-        {isSignUp
-          ? 'Déjà un compte ? Se connecter'
-          : "Pas encore de compte ? S'inscrire"}
-      </button>
+        </form>
+
+        <div className="auth-switch">
+          <button className="link-button" type="button" onClick={switchMode}>
+            {isSignUp
+              ? 'Déjà un compte ? Se connecter'
+              : "Pas encore de compte ? S'inscrire"}
+          </button>
+        </div>
+
+        <p className="auth-footnote">
+          <span className="status-dot" aria-hidden="true" />
+          Session sécurisée par Supabase
+        </p>
+      </div>
     </section>
   )
 }
