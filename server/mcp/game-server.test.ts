@@ -74,9 +74,9 @@ const profile: Profile = {
 function progressWith(overrides: Partial<GameProgress> = {}): GameProgress {
   return {
     user_id: USER_ID,
-    current_era: '2016-2026',
+    current_era: 'museum',
     puzzle_solved: false,
-    unlocked_eras: ['2006-2016', '2016-2026'],
+    unlocked_eras: ['2006-2016'],
     completed: false,
     updated_at: '2026-12-04T00:00:00Z',
     ...overrides,
@@ -115,7 +115,7 @@ describe('createGameServer auth', () => {
 })
 
 describe('get_profile / get_progress', () => {
-  it('returns the authenticated caller\'s own profile', async () => {
+  it("returns the authenticated caller's own profile", async () => {
     const { client: fakeClient } = createFakeClient({
       profiles: [{ data: profile, error: null }],
     })
@@ -145,169 +145,120 @@ describe('get_profile / get_progress', () => {
   })
 })
 
-describe('list_era_events', () => {
-  it('rejects an era the caller has not unlocked', async () => {
-    const progress = progressWith({ unlocked_eras: ['2006-2016'] })
+describe('solve_portal_puzzle', () => {
+  it('rejects when the puzzle is already solved', async () => {
+    const progress = progressWith({ puzzle_solved: true })
     const { client: fakeClient } = createFakeClient({
       game_progress: [{ data: progress, error: null }],
     })
     const client = await connectClient(() => fakeClient)
 
     const result = await client.callTool({
-      name: 'list_era_events',
-      arguments: { accessToken: VALID_TOKEN, era: '2026-2036' },
+      name: 'solve_portal_puzzle',
+      arguments: { accessToken: VALID_TOKEN },
     })
 
     expect(result.isError).toBe(true)
   })
 
-  it('never includes the sort answer', async () => {
-    const progress = progressWith({ unlocked_eras: ['2006-2016', '2016-2026'] })
+  it('rejects when the game is already completed', async () => {
+    const progress = progressWith({ completed: true })
     const { client: fakeClient } = createFakeClient({
       game_progress: [{ data: progress, error: null }],
     })
     const client = await connectClient(() => fakeClient)
 
     const result = await client.callTool({
-      name: 'list_era_events',
-      arguments: { accessToken: VALID_TOKEN, era: '2016-2026' },
+      name: 'solve_portal_puzzle',
+      arguments: { accessToken: VALID_TOKEN },
     })
 
-    const parsed = parseResult(result) as { events: Array<Record<string, unknown>> }
-    expect(parsed.events.length).toBeGreaterThan(0)
-    for (const event of parsed.events) {
-      expect(event).not.toHaveProperty('isGood')
-      expect(Object.keys(event).sort()).toEqual(['description', 'id', 'title'])
-    }
+    expect(result.isError).toBe(true)
+  })
+
+  it('saves puzzle_solved true, exactly as the browser does', async () => {
+    const progress = progressWith({ unlocked_eras: ['2006-2016', '2016-2026'] })
+    const saved = progressWith({ puzzle_solved: true, unlocked_eras: ['2006-2016', '2016-2026'] })
+    const { client: fakeClient, from } = createFakeClient({
+      game_progress: [
+        { data: progress, error: null },
+        { data: saved, error: null },
+      ],
+    })
+    const client = await connectClient(() => fakeClient)
+
+    const result = await client.callTool({
+      name: 'solve_portal_puzzle',
+      arguments: { accessToken: VALID_TOKEN },
+    })
+
+    expect(parseResult(result)).toEqual(saved)
+    const query = from.mock.results[0].value as FakeQuery
+    expect(query.upsert).toHaveBeenCalledWith(
+      {
+        user_id: USER_ID,
+        current_era: 'museum',
+        puzzle_solved: true,
+        unlocked_eras: ['2006-2016', '2016-2026'],
+        completed: false,
+      },
+      { onConflict: 'user_id' },
+    )
   })
 })
 
-describe('submit_era_sort', () => {
-  it('rejects a submission for an era that is not the active one', async () => {
-    const progress = progressWith({ current_era: '2016-2026' })
+describe('open_portal', () => {
+  it('rejects when the puzzle is not solved yet', async () => {
+    const progress = progressWith({ puzzle_solved: false })
     const { client: fakeClient } = createFakeClient({
       game_progress: [{ data: progress, error: null }],
     })
     const client = await connectClient(() => fakeClient)
 
     const result = await client.callTool({
-      name: 'submit_era_sort',
-      arguments: {
-        accessToken: VALID_TOKEN,
-        era: '2006-2016',
-        answers: [],
-      },
+      name: 'open_portal',
+      arguments: { accessToken: VALID_TOKEN, era: '2006-2016' },
     })
 
     expect(result.isError).toBe(true)
   })
 
-  it('rejects answers missing an event id', async () => {
-    const progress = progressWith({ current_era: '2016-2026' })
+  it('rejects when the game is already completed', async () => {
+    const progress = progressWith({ puzzle_solved: true, completed: true })
     const { client: fakeClient } = createFakeClient({
       game_progress: [{ data: progress, error: null }],
     })
     const client = await connectClient(() => fakeClient)
 
     const result = await client.callTool({
-      name: 'submit_era_sort',
-      arguments: {
-        accessToken: VALID_TOKEN,
-        era: '2016-2026',
-        answers: [{ eventId: 'evt-2016-2026-01', isGood: true }],
-      },
+      name: 'open_portal',
+      arguments: { accessToken: VALID_TOKEN, era: '2006-2016' },
     })
 
     expect(result.isError).toBe(true)
   })
 
-  it('rejects a duplicate event id', async () => {
-    const progress = progressWith({ current_era: '2016-2026' })
+  it("rejects an era that isn't where the portal currently leads", async () => {
+    const progress = progressWith({ puzzle_solved: true, unlocked_eras: ['2006-2016'] })
     const { client: fakeClient } = createFakeClient({
       game_progress: [{ data: progress, error: null }],
     })
     const client = await connectClient(() => fakeClient)
 
     const result = await client.callTool({
-      name: 'submit_era_sort',
-      arguments: {
-        accessToken: VALID_TOKEN,
-        era: '2016-2026',
-        answers: [
-          { eventId: 'evt-2016-2026-01', isGood: true },
-          { eventId: 'evt-2016-2026-01', isGood: true },
-          { eventId: 'evt-2016-2026-03', isGood: true },
-        ],
-      },
+      name: 'open_portal',
+      arguments: { accessToken: VALID_TOKEN, era: '2016-2026' },
     })
 
     expect(result.isError).toBe(true)
   })
 
-  it('rejects an unknown event id', async () => {
-    const progress = progressWith({ current_era: '2016-2026' })
-    const { client: fakeClient } = createFakeClient({
-      game_progress: [{ data: progress, error: null }],
-    })
-    const client = await connectClient(() => fakeClient)
-
-    const result = await client.callTool({
-      name: 'submit_era_sort',
-      arguments: {
-        accessToken: VALID_TOKEN,
-        era: '2016-2026',
-        answers: [
-          { eventId: 'not-a-real-event', isGood: true },
-          { eventId: 'evt-2016-2026-02', isGood: false },
-          { eventId: 'evt-2016-2026-03', isGood: true },
-        ],
-      },
-    })
-
-    expect(result.isError).toBe(true)
-  })
-
-  it('scores against curated data and does not persist on a wrong answer', async () => {
-    const progress = progressWith({ current_era: '2016-2026' })
-    const { client: fakeClient, from } = createFakeClient({
-      game_progress: [{ data: progress, error: null }],
-    })
-    const client = await connectClient(() => fakeClient)
-
-    const result = await client.callTool({
-      name: 'submit_era_sort',
-      arguments: {
-        accessToken: VALID_TOKEN,
-        era: '2016-2026',
-        answers: [
-          { eventId: 'evt-2016-2026-01', isGood: false }, // wrong: actually true
-          { eventId: 'evt-2016-2026-02', isGood: false },
-          { eventId: 'evt-2016-2026-03', isGood: true },
-        ],
-      },
-    })
-
-    expect(parseResult(result)).toEqual({
-      era: '2016-2026',
-      correctCount: 2,
-      totalCount: 3,
-      puzzleSolved: false,
-      unlockedEra: null,
-    })
-    // Only the read (fetchGameProgress) happened; no upsert on a wrong sort.
-    const query = from.mock.results[0].value as FakeQuery
-    expect(query.upsert).not.toHaveBeenCalled()
-  })
-
-  it('unlocks the next era and saves progress on a fully correct sort', async () => {
-    const progress = progressWith({
-      current_era: '2016-2026',
-      unlocked_eras: ['2006-2016', '2016-2026'],
-    })
+  it('steps into the next unlocked era, exactly as pressing "Ouvrir le portail" does', async () => {
+    const progress = progressWith({ puzzle_solved: true, unlocked_eras: ['2006-2016'] })
     const saved = progressWith({
-      current_era: '2016-2026',
+      current_era: '2006-2016',
       puzzle_solved: true,
-      unlocked_eras: ['2006-2016', '2016-2026', '2026-2036'],
+      unlocked_eras: ['2006-2016'],
     })
     const { client: fakeClient, from } = createFakeClient({
       game_progress: [
@@ -318,57 +269,47 @@ describe('submit_era_sort', () => {
     const client = await connectClient(() => fakeClient)
 
     const result = await client.callTool({
-      name: 'submit_era_sort',
-      arguments: {
-        accessToken: VALID_TOKEN,
-        era: '2016-2026',
-        answers: [
-          { eventId: 'evt-2016-2026-01', isGood: true },
-          { eventId: 'evt-2016-2026-02', isGood: false },
-          { eventId: 'evt-2016-2026-03', isGood: true },
-        ],
-      },
+      name: 'open_portal',
+      arguments: { accessToken: VALID_TOKEN, era: '2006-2016' },
     })
 
-    expect(parseResult(result)).toEqual({
-      era: '2016-2026',
-      correctCount: 3,
-      totalCount: 3,
-      puzzleSolved: true,
-      unlockedEra: '2026-2036',
-    })
-
+    expect(parseResult(result)).toEqual(saved)
     const query = from.mock.results[0].value as FakeQuery
     expect(query.upsert).toHaveBeenCalledWith(
       {
         user_id: USER_ID,
-        current_era: '2016-2026',
+        current_era: '2006-2016',
         puzzle_solved: true,
-        unlocked_eras: ['2006-2016', '2016-2026', '2026-2036'],
+        unlocked_eras: ['2006-2016'],
         completed: false,
       },
       { onConflict: 'user_id' },
     )
   })
 
-  it('rejects a sort for an era with no curated events yet', async () => {
-    // 2036-2046 hasn't happened as of today, so era-facts.json has no
-    // curated events for it — never invent history for the future.
+  it('re-targets the era the player is already standing in', async () => {
+    // nextDestination() returns current_era itself when it's already a
+    // real Era with puzzle_solved true (the player stepped through but
+    // hasn't returned to the museum yet).
     const progress = progressWith({
-      current_era: '2036-2046',
-      unlocked_eras: ['2006-2016', '2016-2026', '2026-2036', '2036-2046'],
+      current_era: '2016-2026',
+      puzzle_solved: true,
+      unlocked_eras: ['2006-2016', '2016-2026'],
     })
     const { client: fakeClient } = createFakeClient({
-      game_progress: [{ data: progress, error: null }],
+      game_progress: [
+        { data: progress, error: null },
+        { data: progress, error: null },
+      ],
     })
     const client = await connectClient(() => fakeClient)
 
     const result = await client.callTool({
-      name: 'submit_era_sort',
-      arguments: { accessToken: VALID_TOKEN, era: '2036-2046', answers: [] },
+      name: 'open_portal',
+      arguments: { accessToken: VALID_TOKEN, era: '2016-2026' },
     })
 
-    expect(result.isError).toBe(true)
+    expect(result.isError).toBeFalsy()
   })
 })
 

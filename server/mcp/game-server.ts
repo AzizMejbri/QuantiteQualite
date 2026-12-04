@@ -2,14 +2,13 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ERAS } from '../../src/lib/era.js'
-import type { Era } from '../../src/lib/era.js'
 import {
   fetchGameProgress,
   fetchProfile,
   saveGameProgress,
   updateDisplayName,
 } from '../../src/lib/persistence.js'
-import { getFactsForEra } from '../data/era-facts.js'
+import { nextDestination } from '../../src/lib/progress.js'
 import {
   createUserScopedClient,
   requireUserId,
@@ -66,104 +65,63 @@ export function createGameServer(options: CreateGameServerOptions = {}): McpServ
   )
 
   server.registerTool(
-    'list_era_events',
+    'solve_portal_puzzle',
     {
-      title: 'List era events',
+      title: 'Solve the museum portal puzzle',
       description:
-        'Return the curated events for one of the caller\'s unlocked eras, without the sort answer.',
+        "Mark the museum's shattered-portal puzzle as solved for the authenticated player, exactly as finishing the puzzle in the browser does.",
+      inputSchema: accessTokenInput,
+    },
+    async ({ accessToken }) => {
+      const { client, userId } = await authenticate(clientFactory, accessToken)
+      const progress = await fetchGameProgress(client, userId)
+
+      if (progress.completed) {
+        throw new Error('The game is already completed; there is no puzzle to solve.')
+      }
+      if (progress.puzzle_solved) {
+        throw new Error('The portal puzzle is already solved.')
+      }
+
+      return jsonResult(
+        await saveGameProgress(client, userId, {
+          current_era: 'museum',
+          puzzle_solved: true,
+          unlocked_eras: [...progress.unlocked_eras],
+          completed: progress.completed,
+        }),
+      )
+    },
+  )
+
+  server.registerTool(
+    'open_portal',
+    {
+      title: 'Open the portal to an era',
+      description:
+        'Step through the restored portal into an era, exactly as pressing "Ouvrir le portail" does in the browser. The era must be the one the portal currently leads to.',
       inputSchema: { ...accessTokenInput, era: z.enum(ERAS) },
     },
     async ({ accessToken, era }) => {
       const { client, userId } = await authenticate(clientFactory, accessToken)
       const progress = await fetchGameProgress(client, userId)
+      const target = nextDestination(progress)
 
-      if (!progress.unlocked_eras.includes(era)) {
-        throw new Error(`Era ${era} is not unlocked for this player.`)
+      if (!progress.puzzle_solved || progress.completed || target === null) {
+        throw new Error('The portal is not open right now.')
+      }
+      if (era !== target) {
+        throw new Error(`The portal currently leads to ${target}, not ${era}.`)
       }
 
-      const events = getFactsForEra(era).map(({ id, title, description }) => ({
-        id,
-        title,
-        description,
-      }))
-
-      return jsonResult({ era, events })
-    },
-  )
-
-  server.registerTool(
-    'submit_era_sort',
-    {
-      title: 'Submit an era sort',
-      description:
-        "Submit the player's good/bad classification for every event of their active era.",
-      inputSchema: {
-        ...accessTokenInput,
-        era: z.enum(ERAS),
-        answers: z.array(
-          z.object({ eventId: z.string().min(1), isGood: z.boolean() }),
-        ),
-      },
-    },
-    async ({ accessToken, era, answers }) => {
-      const { client, userId } = await authenticate(clientFactory, accessToken)
-      const progress = await fetchGameProgress(client, userId)
-
-      if (era !== progress.current_era) {
-        throw new Error(`Era ${era} is not the player's active era.`)
-      }
-
-      const facts = getFactsForEra(era)
-      if (facts.length === 0) {
-        throw new Error(`Era ${era} has no curated events to sort.`)
-      }
-
-      const expectedIds = new Set(facts.map((fact) => fact.id))
-      const seenIds = new Set<string>()
-      for (const answer of answers) {
-        if (!expectedIds.has(answer.eventId) || seenIds.has(answer.eventId)) {
-          throw new Error(
-            'submit_era_sort answers must cover every event id exactly once.',
-          )
-        }
-        seenIds.add(answer.eventId)
-      }
-      if (seenIds.size !== expectedIds.size) {
-        throw new Error(
-          'submit_era_sort answers must cover every event id exactly once.',
-        )
-      }
-
-      const answerById = new Map(answers.map((answer) => [answer.eventId, answer.isGood]))
-      const correctCount = facts.filter(
-        (fact) => answerById.get(fact.id) === fact.isGood,
-      ).length
-      const puzzleSolved = correctCount === facts.length
-
-      let unlockedEra: Era | null = null
-      if (puzzleSolved) {
-        const nextEra = ERAS[ERAS.indexOf(era) + 1] as Era | undefined
-        unlockedEra = nextEra ?? null
-        const unlockedEras =
-          nextEra && !progress.unlocked_eras.includes(nextEra)
-            ? [...progress.unlocked_eras, nextEra]
-            : progress.unlocked_eras
-
+      return jsonResult(
         await saveGameProgress(client, userId, {
-          current_era: progress.current_era,
+          current_era: target,
           puzzle_solved: true,
-          unlocked_eras: unlockedEras,
-          completed: progress.completed || !nextEra,
-        })
-      }
-
-      return jsonResult({
-        era,
-        correctCount,
-        totalCount: facts.length,
-        puzzleSolved,
-        unlockedEra,
-      })
+          unlocked_eras: [...progress.unlocked_eras],
+          completed: progress.completed,
+        }),
+      )
     },
   )
 
