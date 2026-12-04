@@ -19,7 +19,7 @@ describe('main entry', () => {
     })
 
     expect(document.querySelector('#root h1')?.textContent).toBe(
-      'Quantité Qualité',
+      'The Shattered Portal',
     )
   })
 })
