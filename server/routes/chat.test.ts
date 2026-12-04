@@ -24,6 +24,8 @@ const eventRow = {
   year: 2007,
   narration: ['A new phone makes headlines.', 'Pocket internet spreads.'],
   sprite_key: 'smartphone',
+  image_url: null,
+  entry: null,
   is_projected: false,
 }
 
@@ -106,7 +108,7 @@ describe('POST /api/chat', () => {
     expect(fake.getUser).toHaveBeenCalledWith('valid-token')
     expect(fake.from).toHaveBeenCalledWith('game_events')
     expect(fake.query.selectedColumns).toEqual([
-      'id,title,description,era,is_good,year,narration,sprite_key,is_projected',
+      'id,title,description,era,is_good,year,narration,sprite_key,is_projected,image_url,entry:entries(image)',
     ])
     expect(fake.query.filters).toEqual([
       ['id', eventRow.id],

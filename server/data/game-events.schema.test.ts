@@ -14,6 +14,8 @@ function createRow(era: string, index: number) {
     year,
     narration: ['A short first line.', 'A short second line.'],
     sprite_key: 'sample-event',
+    image_url: null,
+    entry: null,
     is_projected: isProjected,
   }
 }
@@ -35,8 +37,26 @@ describe('parseGameEventRows', () => {
       year: 2006,
       narration: ['A short first line.', 'A short second line.'],
       spriteKey: 'sample-event',
+      imageUrl: null,
       isProjected: false,
     })
+  })
+
+  it('prefers the linked entry image, then image_url, else null', () => {
+    const rows = createRows('2006-2016')
+    rows[0] = {
+      ...rows[0],
+      image_url: 'https://cdn.example.com/own.png',
+      entry: { image: 'https://cdn.example.com/entry.png' },
+    }
+    rows[1] = { ...rows[1], image_url: 'https://cdn.example.com/own.png' }
+    rows[2] = { ...rows[2], entry: { image: 'javascript:alert(1)' } }
+
+    const events = parseGameEventRows('2006-2016', rows)
+
+    expect(events[0].imageUrl).toBe('https://cdn.example.com/entry.png')
+    expect(events[1].imageUrl).toBe('https://cdn.example.com/own.png')
+    expect(events[2].imageUrl).toBeNull()
   })
 
   it('rejects rows from another era and invalid year ranges', () => {
