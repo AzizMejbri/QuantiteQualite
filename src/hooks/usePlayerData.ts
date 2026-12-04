@@ -126,6 +126,9 @@ export function usePlayerData(): PlayerDataState {
           puzzle_solved: false,
           unlocked_eras: [...progress.unlocked_eras],
           completed: progress.completed,
+          chips: progress.chips,
+          wager_wins: progress.wager_wins,
+          wager_attempts: progress.wager_attempts,
         })
       },
       reload,

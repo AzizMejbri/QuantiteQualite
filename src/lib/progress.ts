@@ -3,11 +3,16 @@ import type { GameProgress, GameProgressUpdate } from '../types'
 
 export const FIRST_ERA: Era = ERAS[0]
 
+export const STARTING_CHIPS = 100
+
 export const NEW_GAME_PROGRESS: GameProgressUpdate = {
   current_era: 'intro',
   puzzle_solved: false,
   unlocked_eras: [FIRST_ERA],
   completed: false,
+  chips: STARTING_CHIPS,
+  wager_wins: 0,
+  wager_attempts: 0,
 }
 
 /**

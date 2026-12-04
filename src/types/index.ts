@@ -35,6 +35,9 @@ export interface GameProgress {
   puzzle_solved: boolean
   unlocked_eras: Era[]
   completed: boolean
+  chips: number
+  wager_wins: number
+  wager_attempts: number
   updated_at: string
 }
 
@@ -43,6 +46,9 @@ export interface GameProgressUpdate {
   puzzle_solved: boolean
   unlocked_eras: Era[]
   completed: boolean
+  chips: number
+  wager_wins: number
+  wager_attempts: number
 }
 
 export interface PlayerDataOutlet {
