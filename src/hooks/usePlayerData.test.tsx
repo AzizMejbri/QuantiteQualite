@@ -21,6 +21,9 @@ const progress: GameProgress = {
   puzzle_solved: false,
   unlocked_eras: [],
   completed: false,
+  chips: 100,
+  wager_wins: 0,
+  wager_attempts: 0,
   updated_at: TIMESTAMP,
 }
 
