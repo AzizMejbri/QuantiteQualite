@@ -4,6 +4,11 @@ import { DialogBox } from '../components/DialogBox'
 import { ErrorPanel } from '../components/ErrorPanel'
 import { LoadingPanel } from '../components/LoadingPanel'
 import { EraPips } from '../components/pixel/EraPips'
+import {
+  EVENT_PALETTE,
+  EVENT_SPRITES,
+  UNKNOWN_EVENT_SPRITE,
+} from '../components/pixel/eventSprites'
 import { PixelButton } from '../components/pixel/PixelButton'
 import { PixelLink } from '../components/pixel/PixelLink'
 import { PixelPanel } from '../components/pixel/PixelPanel'
@@ -66,21 +71,12 @@ function EventStage({
         </span>
         <span className={styles.eventYear}>{event.year}</span>
       </div>
-      <div
+      <PixelSprite
+        rows={EVENT_SPRITES[event.spriteKey] ?? UNKNOWN_EVENT_SPRITE}
+        palette={EVENT_PALETTE}
+        label={event.title}
         className={styles.illustration}
-        role="img"
-        aria-label={`Illustration à venir pour ${event.title}`}
-      >
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-      </div>
+      />
       <div className={styles.eventBadges}>
         <span
           className={event.isGood ? styles.goodMarker : styles.badMarker}

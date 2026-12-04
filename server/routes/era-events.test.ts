@@ -11,6 +11,7 @@ const config: ServerEnv = {
   clientOrigin: 'http://localhost:5173',
   supabaseUrl: 'https://example.supabase.co',
   supabaseAnonKey: 'test-publishable-key',
+  openAiModel: 'gpt-4o-mini',
 }
 
 const columns =

@@ -7,6 +7,8 @@ const serverEnvSchema = z.object({
     .refine(isHttpOrigin, 'CLIENT_ORIGIN must be an HTTP(S) origin.'),
   supabaseUrl: z.url(),
   supabaseAnonKey: z.string().min(1),
+  openAiApiKey: z.string().min(1).optional(),
+  openAiModel: z.string().trim().min(1).default('gpt-4o-mini'),
 })
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>
@@ -31,11 +33,13 @@ export function getServerEnv(
     clientOrigin: env.CLIENT_ORIGIN,
     supabaseUrl: env.SUPABASE_URL,
     supabaseAnonKey: env.SUPABASE_ANON_KEY,
+    openAiApiKey: env.OPENAI_API_KEY,
+    openAiModel: env.OPENAI_MODEL,
   })
 
   if (!result.success) {
     throw new Error(
-      'Invalid server environment: set a valid PORT, CLIENT_ORIGIN, SUPABASE_URL, and SUPABASE_ANON_KEY.',
+      'Invalid server environment: set a valid PORT, CLIENT_ORIGIN, SUPABASE_URL, SUPABASE_ANON_KEY, and optional OpenAI settings.',
     )
   }
 

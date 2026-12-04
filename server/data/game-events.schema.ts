@@ -85,6 +85,24 @@ export function parseGameEventRows(era: Era, rows: unknown): HistoricalEvent[] {
   return response.data.events
 }
 
+export function parseGameEventRow(era: Era, row: unknown): HistoricalEvent {
+  const parsedRow = gameEventRowSchema.safeParse(row)
+
+  if (!parsedRow.success || parsedRow.data.era !== era) {
+    throw new GameEventDataError()
+  }
+
+  const event = historicalEventSchema.safeParse(
+    toHistoricalEvent(parsedRow.data),
+  )
+
+  if (!event.success) {
+    throw new GameEventDataError()
+  }
+
+  return event.data
+}
+
 function toHistoricalEvent(
   row: z.infer<typeof gameEventRowSchema>,
 ): HistoricalEvent {
