@@ -5,15 +5,11 @@ const serverEnvSchema = z.object({
   clientOrigin: z
     .url()
     .refine(isHttpOrigin, 'CLIENT_ORIGIN must be an HTTP(S) origin.'),
-})
-
-const serverSupabaseEnvSchema = z.object({
-  url: z.url(),
-  key: z.string().min(1),
+  supabaseUrl: z.url(),
+  supabaseAnonKey: z.string().min(1),
 })
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>
-export type ServerSupabaseEnv = z.infer<typeof serverSupabaseEnvSchema>
 
 function isHttpOrigin(value: string): boolean {
   try {
@@ -33,28 +29,13 @@ export function getServerEnv(
   const result = serverEnvSchema.safeParse({
     port: env.PORT,
     clientOrigin: env.CLIENT_ORIGIN,
+    supabaseUrl: env.SUPABASE_URL,
+    supabaseAnonKey: env.SUPABASE_ANON_KEY,
   })
 
   if (!result.success) {
     throw new Error(
-      'Invalid server environment: set PORT to a valid port and CLIENT_ORIGIN to an HTTP(S) origin.',
-    )
-  }
-
-  return result.data
-}
-
-export function getServerSupabaseEnv(
-  env: Record<string, string | undefined> = process.env,
-): ServerSupabaseEnv {
-  const result = serverSupabaseEnvSchema.safeParse({
-    url: env.SUPABASE_URL,
-    key: env.SUPABASE_ANON_KEY,
-  })
-
-  if (!result.success) {
-    throw new Error(
-      'Invalid server Supabase environment: set SUPABASE_URL and SUPABASE_ANON_KEY.',
+      'Invalid server environment: set a valid PORT, CLIENT_ORIGIN, SUPABASE_URL, and SUPABASE_ANON_KEY.',
     )
   }
 
