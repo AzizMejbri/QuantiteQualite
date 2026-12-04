@@ -1,24 +1,24 @@
 import type { KeyboardEvent } from 'react'
 import styles from './PixelTabs.module.css'
 
-export interface PixelTab {
-  id: string
+export interface PixelTab<T extends string = string> {
+  id: T
   label: string
 }
 
-interface PixelTabsProps {
-  tabs: PixelTab[]
-  active: string
+interface PixelTabsProps<T extends string> {
+  tabs: readonly PixelTab<T>[]
+  active: T
   label: string
-  onChange: (id: string) => void
+  onChange: (id: T) => void
 }
 
-export function PixelTabs({
+export function PixelTabs<T extends string>({
   tabs,
   active,
   label,
   onChange,
-}: PixelTabsProps) {
+}: PixelTabsProps<T>) {
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
       return

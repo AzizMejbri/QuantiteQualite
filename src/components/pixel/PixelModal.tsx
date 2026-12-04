@@ -39,15 +39,12 @@ export function PixelModal({
       return
     }
 
-    const panel = panelRef.current
-    const previousFocus =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null
+    const panel = panelRef.current as HTMLDivElement
+    const previousFocus = document.activeElement as HTMLElement
     const previousOverflow = document.body.style.overflow
 
     document.body.style.overflow = 'hidden'
-    focusableElements(panel ?? document.body)[0]?.focus()
+    focusableElements(panel)[0].focus()
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -56,18 +53,11 @@ export function PixelModal({
         return
       }
 
-      if (event.key !== 'Tab' || !panel) {
+      if (event.key !== 'Tab') {
         return
       }
 
       const elements = focusableElements(panel)
-
-      if (elements.length === 0) {
-        event.preventDefault()
-        panel.focus()
-        return
-      }
-
       const first = elements[0]
       const last = elements[elements.length - 1]
       const active = document.activeElement
@@ -86,7 +76,7 @@ export function PixelModal({
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
       document.body.style.overflow = previousOverflow
-      previousFocus?.focus()
+      previousFocus.focus()
     }
   }, [open])
 

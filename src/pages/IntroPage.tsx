@@ -60,10 +60,6 @@ export function IntroPage() {
   const [error, setError] = useState<string | null>(null)
 
   const handleContinue = useCallback(async () => {
-    if (busy) {
-      return
-    }
-
     setBusy(true)
     setError(null)
 
@@ -75,7 +71,7 @@ export function IntroPage() {
     } finally {
       setBusy(false)
     }
-  }, [busy, enterMuseum, navigate])
+  }, [enterMuseum, navigate])
 
   const continueRef = useRef(handleContinue)
   continueRef.current = handleContinue

@@ -16,14 +16,10 @@ import styles from './LoginPage.module.css'
 
 type AuthMode = 'signin' | 'signup'
 
-const TABS: PixelTab[] = [
+const TABS: PixelTab<AuthMode>[] = [
   { id: 'signin', label: 'Connexion' },
   { id: 'signup', label: 'Inscription' },
 ]
-
-function isAuthMode(value: string): value is AuthMode {
-  return value === 'signin' || value === 'signup'
-}
 
 function LorePanel() {
   return (
@@ -121,11 +117,7 @@ export function LoginPage() {
     return <Navigate to={destination} replace />
   }
 
-  function changeMode(next: string) {
-    if (!isAuthMode(next)) {
-      return
-    }
-
+  function changeMode(next: AuthMode) {
     setMode(next)
     setError(null)
     setNotice(null)

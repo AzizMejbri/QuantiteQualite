@@ -114,7 +114,7 @@ function PortalDialog({
   busy: boolean
   error: string | null
   onClose: () => void
-  onOpen: () => void
+  onOpen: (target: Era) => void
 }) {
   const target = nextDestination(progress)
   const canOpen =
@@ -131,8 +131,8 @@ function PortalDialog({
           {error}
         </p>
       ) : null}
-      {canOpen ? (
-        <PixelButton disabled={busy} onClick={onOpen}>
+      {progress.puzzle_solved && target !== null && !progress.completed ? (
+        <PixelButton disabled={busy} onClick={() => onOpen(target)}>
           {busy ? 'Ouverture…' : 'Ouvrir le portail'}
         </PixelButton>
       ) : (
@@ -160,23 +160,19 @@ export function MuseumPage() {
     return <Navigate to="/" replace />
   }
 
-  async function openPortal() {
-    if (!next || portalBusy) {
-      return
-    }
-
+  async function openPortal(target: Era) {
     setPortalBusy(true)
     setPortalError(null)
 
     try {
       await saveProgress({
-        current_era: next,
+        current_era: target,
         puzzle_solved: true,
         unlocked_eras: [...progress.unlocked_eras],
         completed: progress.completed,
       })
       setPortalOpen(false)
-      navigate(`/era/${next}`)
+      navigate(`/era/${target}`)
     } catch (openError) {
       setPortalError(toUserMessage(openError))
     } finally {
@@ -224,7 +220,7 @@ export function MuseumPage() {
         busy={portalBusy}
         error={portalError}
         onClose={() => setPortalOpen(false)}
-        onOpen={() => void openPortal()}
+        onOpen={(target) => void openPortal(target)}
       />
     </section>
   )
