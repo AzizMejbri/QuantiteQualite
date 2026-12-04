@@ -357,6 +357,7 @@ function useHintTimer(
   solved: boolean,
   delay: number,
   setHint: (slotId: string | null) => void,
+  onHintShown?: () => void,
 ) {
   useEffect(() => {
     setHint(null)
@@ -366,23 +367,34 @@ function useHintTimer(
     }
 
     const timer = window.setTimeout(() => {
-      setHint(hintSlot(config, state))
+      const slot = hintSlot(config, state)
+      setHint(slot)
+
+      if (slot) {
+        onHintShown?.()
+      }
     }, delay)
 
     return () => window.clearTimeout(timer)
-  }, [config, state, solved, delay, setHint])
+  }, [config, state, solved, delay, setHint, onHintShown])
 }
 
 interface PortalPuzzleProps {
   era: Era
   onSolved: () => Promise<void>
   hintDelayMs?: number
+  /** Fired the first time this attempt's inactivity hint pulses. */
+  onHintShown?: () => void
+  /** Fired every time the player presses "Réinitialiser". */
+  onReset?: () => void
 }
 
 export function PortalPuzzle({
   era,
   onSolved,
   hintDelayMs = 20_000,
+  onHintShown,
+  onReset: onResetCallback,
 }: PortalPuzzleProps) {
   const config = PUZZLE_CONFIGS[era]
   const [state, setState] = useState<PuzzleState>(() =>
@@ -395,7 +407,7 @@ export function PortalPuzzle({
   const reported = useRef(false)
   const solved = isSolved(config, state)
 
-  useHintTimer(config, state, solved, hintDelayMs, setHint)
+  useHintTimer(config, state, solved, hintDelayMs, setHint, onHintShown)
 
   const submit = useCallback(async () => {
     setSaving(true)
@@ -453,6 +465,7 @@ export function PortalPuzzle({
     setState(createPuzzleState(config))
     setFeedback(null)
     setHint(null)
+    onResetCallback?.()
   }
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
