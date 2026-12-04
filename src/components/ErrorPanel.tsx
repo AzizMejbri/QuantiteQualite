@@ -6,10 +6,13 @@ interface ErrorPanelProps {
 
 export function ErrorPanel({ title, message, onRetry }: ErrorPanelProps) {
   return (
-    <section className="panel" role="alert">
+    <section className="panel panel--status" role="alert">
+      <span className="status-glyph" aria-hidden="true">
+        !
+      </span>
       <h2>{title}</h2>
       <p className="panel-copy">{message}</p>
-      <button className="button" type="button" onClick={onRetry}>
+      <button className="button button-primary" type="button" onClick={onRetry}>
         Réessayer
       </button>
     </section>
