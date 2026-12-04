@@ -71,12 +71,7 @@ function EventStage({
         </span>
         <span className={styles.eventYear}>{event.year}</span>
       </div>
-      <PixelSprite
-        rows={EVENT_SPRITES[event.spriteKey] ?? UNKNOWN_EVENT_SPRITE}
-        palette={EVENT_PALETTE}
-        label={event.title}
-        className={styles.illustration}
-      />
+      <EventIllustration event={event} />
       <div className={styles.eventBadges}>
         <span
           className={event.isGood ? styles.goodMarker : styles.badMarker}
@@ -90,6 +85,32 @@ function EventStage({
       <h3 className={styles.eventTitle}>{event.title}</h3>
       <p className={styles.eventCopy}>{event.description}</p>
     </PixelPanel>
+  )
+}
+
+function EventIllustration({ event }: { event: HistoricalEvent }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+
+  if (event.imageUrl && failedUrl !== event.imageUrl) {
+    return (
+      <img
+        src={event.imageUrl}
+        alt={event.title}
+        className={styles.eventPhoto}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailedUrl(event.imageUrl)}
+      />
+    )
+  }
+
+  return (
+    <PixelSprite
+      rows={EVENT_SPRITES[event.spriteKey] ?? UNKNOWN_EVENT_SPRITE}
+      palette={EVENT_PALETTE}
+      label={event.title}
+      className={styles.illustration}
+    />
   )
 }
 
