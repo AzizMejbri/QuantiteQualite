@@ -31,6 +31,10 @@ export const ERA_META: Record<Era, EraMeta> = {
   },
 }
 
+// Router guards and persisted progress validate era strings repeatedly, so the
+// supported values live in a Set instead of a linear scan on every check.
+const ERA_VALUES: ReadonlySet<string> = new Set(ERAS)
+
 export function isEra(value: unknown): value is Era {
-  return typeof value === 'string' && ERAS.some((era) => era === value)
+  return typeof value === 'string' && ERA_VALUES.has(value)
 }

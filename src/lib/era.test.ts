@@ -17,3 +17,9 @@ describe('isEra', () => {
     expect(isEra(undefined)).toBe(false)
   })
 })
+
+describe('era contract', () => {
+  it('keeps the ordered era list immutable', () => {
+    expect(Object.isFrozen(ERAS)).toBe(true)
+  })
+})
