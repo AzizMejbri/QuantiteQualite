@@ -1,0 +1,44 @@
+{
+  "2006-2016": [
+    {
+      "id": "evt-2006-2016-01",
+      "title": "The iPhone launches",
+      "description": "Apple released the first iPhone in 2007, kickstarting the modern smartphone era and reshaping how people access the internet.",
+      "isGood": true
+    },
+    {
+      "id": "evt-2006-2016-02",
+      "title": "Facebook opens to the public",
+      "description": "Facebook dropped its university-only requirement in 2006, growing into one of the first mass-scale social networks.",
+      "isGood": true
+    },
+    {
+      "id": "evt-2006-2016-03",
+      "title": "Snowden reveals mass surveillance",
+      "description": "In 2013, Edward Snowden's leaks exposed global mass-surveillance programs, triggering a worldwide debate on digital privacy.",
+      "isGood": false
+    }
+  ],
+  "2016-2026": [
+    {
+      "id": "evt-2016-2026-01",
+      "title": "GDPR takes effect",
+      "description": "The EU's General Data Protection Regulation came into force in 2018, giving users new rights over their personal data.",
+      "isGood": true
+    },
+    {
+      "id": "evt-2016-2026-02",
+      "title": "Cambridge Analytica scandal",
+      "description": "In 2018, it emerged that Cambridge Analytica had harvested tens of millions of Facebook profiles without consent for political targeting.",
+      "isGood": false
+    },
+    {
+      "id": "evt-2016-2026-03",
+      "title": "ChatGPT reaches the public",
+      "description": "OpenAI's ChatGPT launched in 2022, bringing conversational AI to a mass audience and accelerating the generative-AI boom.",
+      "isGood": true
+    }
+  ],
+  "2026-2036": [],
+  "2036-2046": []
+}
