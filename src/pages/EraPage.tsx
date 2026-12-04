@@ -370,6 +370,9 @@ export function EraPage() {
         puzzle_solved: false,
         unlocked_eras: unlockedEras,
         completed: nextEra === null,
+        chips: progress.chips,
+        wager_wins: progress.wager_wins,
+        wager_attempts: progress.wager_attempts,
       })
       navigate('/museum')
     } catch (error) {
