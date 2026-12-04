@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GameProgress } from '../types'
 import {
+  NEW_GAME_PROGRESS,
   canAccessEra,
   continuePath,
   finishedEras,
@@ -121,5 +122,11 @@ describe('isEraFinished', () => {
 
     expect(isEraFinished(value, '2006-2016')).toBe(true)
     expect(isEraFinished(value, '2016-2026')).toBe(false)
+  })
+})
+
+describe('new game defaults', () => {
+  it('keeps the shared new-game progress immutable', () => {
+    expect(Object.isFrozen(NEW_GAME_PROGRESS)).toBe(true)
   })
 })

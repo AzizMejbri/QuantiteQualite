@@ -46,13 +46,13 @@ export function finishedEras(progress: GameProgress): Era[] {
   const unlocked = new Set(progress.unlocked_eras)
   let lastUnlockedIndex = -1
 
-  ERAS.forEach((era, index) => {
-    if (unlocked.has(era)) {
+  for (let index = 0; index < ERAS.length; index += 1) {
+    if (unlocked.has(ERAS[index])) {
       lastUnlockedIndex = index
     }
-  })
+  }
 
-  return ERAS.filter((_era, index) => index < lastUnlockedIndex)
+  return ERAS.slice(0, Math.max(0, lastUnlockedIndex))
 }
 
 export function nextDestination(progress: GameProgress): Era | null {
@@ -64,8 +64,15 @@ export function nextDestination(progress: GameProgress): Era | null {
     return progress.current_era
   }
 
-  const unlocked = ERAS.filter((era) => progress.unlocked_eras.includes(era))
-  return unlocked.at(-1) ?? null
+  const unlocked = new Set(progress.unlocked_eras)
+
+  for (let index = ERAS.length - 1; index >= 0; index -= 1) {
+    if (unlocked.has(ERAS[index])) {
+      return ERAS[index]
+    }
+  }
+
+  return null
 }
 
 export function canAccessEra(progress: GameProgress, era: Era): boolean {
