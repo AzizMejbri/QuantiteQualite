@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { LoadingPanel } from '../components/LoadingPanel'
+import { AuthenticationError } from '../lib/auth'
 import { PASSWORD_MIN_LENGTH } from '../lib/constants'
 import { toUserMessage } from '../lib/errors'
 import { readLoginRedirect } from '../lib/navigation'
@@ -9,7 +10,7 @@ import { readLoginRedirect } from '../lib/navigation'
 type AuthMode = 'signin' | 'signup'
 
 export function LoginPage() {
-  const { status, signIn, signUp } = useAuth()
+  const { status, signIn, signUp, resendConfirmation } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const destination = readLoginRedirect(location.state)
@@ -20,7 +21,9 @@ export function LoginPage() {
   const [displayName, setDisplayName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [needsConfirmation, setNeedsConfirmation] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isResending, setIsResending] = useState(false)
 
   if (status === 'loading') {
     return <LoadingPanel message="Restauration de la session…" />
@@ -34,12 +37,37 @@ export function LoginPage() {
     setMode((current) => (current === 'signin' ? 'signup' : 'signin'))
     setError(null)
     setNotice(null)
+    setNeedsConfirmation(false)
+  }
+
+  async function handleResend() {
+    setError(null)
+    setNotice(null)
+
+    if (!email.trim()) {
+      setError('Renseignez votre adresse email.')
+      return
+    }
+
+    setIsResending(true)
+
+    try {
+      await resendConfirmation(email)
+      setNotice(
+        "Un nouvel email de confirmation a été envoyé. Vérifiez votre boîte de réception.",
+      )
+    } catch (resendError) {
+      setError(toUserMessage(resendError))
+    } finally {
+      setIsResending(false)
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
     setNotice(null)
+    setNeedsConfirmation(false)
 
     if (!email.trim()) {
       setError('Renseignez votre adresse email.')
@@ -71,6 +99,7 @@ export function LoginPage() {
         if (needsEmailConfirmation) {
           setMode('signin')
           setPassword('')
+          setNeedsConfirmation(true)
           setNotice(
             'Compte créé. Vérifiez votre boîte email pour confirmer votre adresse, puis connectez-vous.',
           )
@@ -83,6 +112,10 @@ export function LoginPage() {
       navigate(destination, { replace: true })
     } catch (submitError) {
       setError(toUserMessage(submitError))
+      setNeedsConfirmation(
+        submitError instanceof AuthenticationError &&
+          submitError.code === 'email_not_confirmed',
+      )
     } finally {
       setIsSubmitting(false)
     }
@@ -145,6 +178,18 @@ export function LoginPage() {
           <p className="form-notice" role="status">
             {notice}
           </p>
+        ) : null}
+        {needsConfirmation ? (
+          <button
+            className="link-button"
+            type="button"
+            onClick={handleResend}
+            disabled={isSubmitting || isResending}
+          >
+            {isResending
+              ? 'Envoi…'
+              : "Renvoyer l'email de confirmation"}
+          </button>
         ) : null}
         <button className="button" type="submit" disabled={isSubmitting}>
           {isSubmitting

@@ -57,6 +57,7 @@ interface FakeClientOptions {
   signInError?: AuthError
   signUpError?: AuthError
   signOutError?: AuthError
+  resendError?: AuthError
   profileUpdateError?: boolean
   profile?: Profile | null
   progress?: GameProgress | null
@@ -83,7 +84,16 @@ interface FakeQuery {
 interface SignUpPayload {
   email: string
   password: string
-  options?: { data?: Record<string, unknown> }
+  options?: {
+    data?: Record<string, unknown>
+    emailRedirectTo?: string
+  }
+}
+
+interface ResendPayload {
+  type: 'signup'
+  email: string
+  options?: { emailRedirectTo?: string }
 }
 
 function createFakeClient(options: FakeClientOptions = {}) {
@@ -106,6 +116,7 @@ function createFakeClient(options: FakeClientOptions = {}) {
     (event: string, session: Session | null) => void
   >()
   let signUpPayload: { email: string; displayName: unknown } | null = null
+  const resendPayloads: ResendPayload[] = []
 
   function emit(nextSession: Session | null) {
     currentSession = nextSession
@@ -191,6 +202,16 @@ function createFakeClient(options: FakeClientOptions = {}) {
     emit(nextSession)
 
     return { data: { user: nextSession.user, session: nextSession }, error: null }
+  }
+
+  async function resend(payload: ResendPayload) {
+    resendPayloads.push(payload)
+
+    if (options.resendError) {
+      return { data: {}, error: options.resendError }
+    }
+
+    return { data: {}, error: null }
   }
 
   async function signOut() {
@@ -307,6 +328,7 @@ function createFakeClient(options: FakeClientOptions = {}) {
       signInWithPassword,
       signUp,
       signOut,
+      resend,
     },
     from,
   } as unknown as SupabaseClient
@@ -315,6 +337,7 @@ function createFakeClient(options: FakeClientOptions = {}) {
     client,
     getSignUpPayload: () => signUpPayload,
     getProgressRows: () => progressRows,
+    getResendPayloads: () => resendPayloads,
   }
 }
 
@@ -527,6 +550,133 @@ describe('App', () => {
     expect(
       screen.queryByRole('heading', { level: 2, name: 'Le musée' }),
     ).toBeNull()
+  })
+
+  it('offers to resend the confirmation email after an unconfirmed sign-in', async () => {
+    const { fake } = renderApp(
+      {
+        signInError: new AuthError(
+          'email not confirmed',
+          400,
+          'email_not_confirmed',
+        ),
+      },
+      '/login',
+    )
+
+    await screen.findByLabelText('Email')
+    submitLogin('aria@example.com', 'secret1')
+
+    expect(
+      await screen.findByText(
+        'Confirmez votre adresse email avant de vous connecter.',
+      ),
+    ).toBeTruthy()
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: "Renvoyer l'email de confirmation",
+      }),
+    )
+
+    expect(
+      await screen.findByText(/Un nouvel email de confirmation a été envoyé/),
+    ).toBeTruthy()
+    expect(fake.getResendPayloads()).toHaveLength(1)
+    expect(fake.getResendPayloads()[0]).toMatchObject({
+      type: 'signup',
+      email: 'aria@example.com',
+    })
+    expect(fake.getResendPayloads()[0]?.options?.emailRedirectTo).toMatch(
+      /\/login$/,
+    )
+  })
+
+  it('shows a safe error when resending the confirmation email fails', async () => {
+    const { fake } = renderApp(
+      {
+        signInError: new AuthError(
+          'email not confirmed',
+          400,
+          'email_not_confirmed',
+        ),
+        resendError: new AuthError(
+          'email rate limit',
+          429,
+          'over_email_send_rate_limit',
+        ),
+      },
+      '/login',
+    )
+
+    await screen.findByLabelText('Email')
+    submitLogin('aria@example.com', 'secret1')
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: "Renvoyer l'email de confirmation",
+      }),
+    )
+
+    expect(
+      await screen.findByText(
+        "L'envoi de l'email de confirmation est limité. Vérifiez votre boîte email ou réessayez dans une heure.",
+      ),
+    ).toBeTruthy()
+    expect(fake.getResendPayloads()).toHaveLength(1)
+  })
+
+  it('requires an email before resending the confirmation', async () => {
+    const { fake } = renderApp(
+      {
+        signInError: new AuthError(
+          'email not confirmed',
+          400,
+          'email_not_confirmed',
+        ),
+      },
+      '/login',
+    )
+
+    await screen.findByLabelText('Email')
+    submitLogin('aria@example.com', 'secret1')
+    await screen.findByRole('button', {
+      name: "Renvoyer l'email de confirmation",
+    })
+
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: '' },
+    })
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: "Renvoyer l'email de confirmation",
+      }),
+    )
+
+    expect(
+      await screen.findByText('Renseignez votre adresse email.'),
+    ).toBeTruthy()
+    expect(fake.getResendPayloads()).toHaveLength(0)
+  })
+
+  it('explains the confirmation-email rate limit on registration', async () => {
+    renderApp(
+      {
+        signUpError: new AuthError(
+          'email rate limit',
+          429,
+          'over_email_send_rate_limit',
+        ),
+      },
+      '/login',
+    )
+
+    await screen.findByLabelText('Email')
+    submitSignUp('Nova', 'nova@example.com')
+
+    expect(
+      await screen.findByText(
+        "L'envoi de l'email de confirmation est limité. Vérifiez votre boîte email ou réessayez dans une heure.",
+      ),
+    ).toBeTruthy()
   })
 
   it('enters the museum after registration when confirmation is disabled', async () => {

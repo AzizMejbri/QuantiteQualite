@@ -23,7 +23,7 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   user_already_exists: 'Un compte existe déjà avec cette adresse email.',
   weak_password: 'Le mot de passe est trop faible (6 caractères minimum).',
   over_email_send_rate_limit:
-    'Trop de tentatives. Réessayez dans quelques minutes.',
+    "L'envoi de l'email de confirmation est limité. Vérifiez votre boîte email ou réessayez dans une heure.",
   over_request_rate_limit:
     'Trop de tentatives. Réessayez dans quelques minutes.',
   email_address_invalid: 'Cette adresse email est invalide.',
@@ -84,12 +84,16 @@ export async function signUp(
   email: string,
   password: string,
   displayName: string,
+  redirectTo?: string,
 ): Promise<SignUpResult> {
   const trimmedDisplayName = validateDisplayName(displayName)
   const { data, error } = await client.auth.signUp({
     email: email.trim(),
     password,
-    options: { data: { display_name: trimmedDisplayName } },
+    options: {
+      data: { display_name: trimmedDisplayName },
+      ...(redirectTo ? { emailRedirectTo: redirectTo } : {}),
+    },
   })
 
   if (error) {
@@ -100,6 +104,38 @@ export async function signUp(
   }
 
   return { needsEmailConfirmation: data.session === null }
+}
+
+export async function resendConfirmation(
+  client: SupabaseClient,
+  email: string,
+  redirectTo?: string,
+): Promise<void> {
+  const trimmedEmail = email.trim()
+
+  if (!trimmedEmail) {
+    throw new AuthenticationError(
+      'email-required',
+      'Renseignez votre adresse email.',
+    )
+  }
+
+  const { error } = await client.auth.resend(
+    redirectTo
+      ? {
+          type: 'signup',
+          email: trimmedEmail,
+          options: { emailRedirectTo: redirectTo },
+        }
+      : { type: 'signup', email: trimmedEmail },
+  )
+
+  if (error) {
+    throw new AuthenticationError(
+      error.code ?? 'unknown',
+      authErrorMessage(error.code),
+    )
+  }
 }
 
 export async function signOut(client: SupabaseClient): Promise<void> {

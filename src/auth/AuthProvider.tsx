@@ -10,6 +10,7 @@ import {
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { supabase as defaultClient } from '../lib/supabase'
 import {
+  resendConfirmation as resendConfirmationAction,
   signIn as signInAction,
   signOut as signOutAction,
   signUp as signUpAction,
@@ -30,6 +31,7 @@ export interface AuthContextValue {
     displayName: string,
   ) => Promise<SignUpResult>
   signOut: () => Promise<void>
+  resendConfirmation: (email: string) => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -37,12 +39,19 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 interface AuthProviderProps {
   children: ReactNode
   client?: SupabaseClient
+  redirectTo?: string
+}
+
+function defaultConfirmationRedirect(): string {
+  return `${window.location.origin}/login`
 }
 
 export function AuthProvider({
   children,
   client = defaultClient,
+  redirectTo,
 }: AuthProviderProps) {
+  const confirmationRedirect = redirectTo ?? defaultConfirmationRedirect()
   const [session, setSession] = useState<Session | null>(null)
   const [status, setStatus] = useState<AuthStatus>('loading')
   const resetGame = useGameStore((state) => state.reset)
@@ -103,8 +112,20 @@ export function AuthProvider({
 
   const signUp = useCallback(
     (email: string, password: string, displayName: string) =>
-      signUpAction(client, email, password, displayName),
-    [client],
+      signUpAction(
+        client,
+        email,
+        password,
+        displayName,
+        confirmationRedirect,
+      ),
+    [client, confirmationRedirect],
+  )
+
+  const resendConfirmation = useCallback(
+    (email: string) =>
+      resendConfirmationAction(client, email, confirmationRedirect),
+    [client, confirmationRedirect],
   )
 
   const signOut = useCallback(async () => {
@@ -113,8 +134,24 @@ export function AuthProvider({
   }, [client, resetGame])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ client, session, status, signIn, signUp, signOut }),
-    [client, session, status, signIn, signUp, signOut],
+    () => ({
+      client,
+      session,
+      status,
+      signIn,
+      signUp,
+      signOut,
+      resendConfirmation,
+    }),
+    [
+      client,
+      session,
+      status,
+      signIn,
+      signUp,
+      signOut,
+      resendConfirmation,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
