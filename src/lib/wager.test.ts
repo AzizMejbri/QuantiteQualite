@@ -41,9 +41,7 @@ describe('resolveWager', () => {
     const result = resolveWager(10, false, odds)
 
     expect(result.won).toBe(true)
-    // ponytail: intentionally wrong by 1 chip (actual is 8) — left red on
-    // purpose to fix in the very next commit (Jidoka recovery demo).
-    expect(result.payoutChips).toBe(9)
+    expect(result.payoutChips).toBe(8)
   })
 
   it('pays out more on a tighter, higher-stakes variant', () => {
